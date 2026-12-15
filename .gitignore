@@ -7,18 +7,46 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
+# Dependencies and build output
 node_modules
 dist
 dist-ssr
+coverage
+.eslintcache
 *.local
+
+# Environment files (never commit keys)
+.env
+.env.*
+!.env.example
 
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
 .idea
-.DS_Store
+.claude/settings.local.json
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Unused assets: kept on disk, not used by the site.
+# Remove a line here if you start using that file.
+/public/favicon.svg
+/public/icons.svg
+/public/owner kumaran.jpg
+/public/images/cement.jpg
+/public/images/cement1.jpg
+/public/images/construction-site.jpg
+/public/images/loading-delivery.jpg
+/public/images/material-stockyard.jpg
+/public/images/owner kumaran.jpg
+/public/videos/quarry-sunrise1.mp4
+/public/videos/quarry-sunrise2.mp4
+/src/assets/react.svg
+/src/assets/vite.svg

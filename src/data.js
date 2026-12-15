@@ -1,210 +1,287 @@
 // ======================================================================
 //  KUMARAN HARDWARES - SITE CONTENT
-//  Edit this file to update the website. Leave a value as "" and the
-//  site shows a clear "to be added" placeholder instead of inventing it.
+//  Edit this file to update the website. No other file needs to change
+//  when you add a product, a cement brand, a client or a phone number.
 // ======================================================================
 
 export const COMPANY = {
   name: "Kumaran Hardwares",
-  tagline: "Building Materials Supplier & Construction Industry Network",
   owner: "Thangarajan Natarajan",
-  ownerRole: "Founder & Business Owner",
-  ownerPhoto: "/owner%20kumaran.jpg", // file in /public (rename to owner.jpg later if you like)
+  ownerRole: "Founder and business owner",
   experienceYears: 15,
   city: "Valasaravakkam, Chennai",
+  address:
+    "No. 94, 6th Street, Radha Avenue, Valasaravakkam, Chennai, Tamil Nadu 600087",
 
-  // ---- Fill these in with verified company details ----
-address: "No. 94, 6th Street, Radha Avenue, West Kamakoti Nagar, Valasaravakkam, Chennai, Tamil Nadu – 600087",
-phone: "+91 99411 70688",
-whatsapp: "919941170688",
-email: "",
-hours: "Monday to Sunday, 8:00 AM to 9:00 PM",
-mapsQuery: "No. 94, 6th Street, Radha Avenue, West Kamakoti Nagar, Valasaravakkam, Chennai, Tamil Nadu 600087",
+  phone: "+91 99411 70688",
+  phone2: "+91 99441 78804",
+  whatsapp: "919941170688",
+  email: "tngold71@gmail.com",
+
+  hours: "Monday to Sunday, 8:00 AM to 9:00 PM",
+  // 24-hour clock, Chennai time. Drives the "Open now" label in the header.
+  opens: 8,
+  closes: 21,
 };
 
-export const PRODUCTS = [
+// ======================================================================
+//  CATALOGUE
+//  slug      unique, used in the shareable link (#material-m-sand)
+//  images    files in /public/images (spaces written as %20)
+//  fit       "photo" fills the frame, "pack" shows the whole cement bag
+//  zoom      optional, crops a phone frame off a photo (1.17 = 17% closer)
+//  uses      must come from the USES list below
+// ======================================================================
+
+export const CATEGORIES = [
+  { id: "sand", name: "Sand", image: "/images/river-sand.jpg" },
+  { id: "aggregate", name: "Blue metal", image: "/images/blue-metal.jpg" },
+  { id: "bricks", name: "Bricks", image: "/images/bricks.jpg" },
+  { id: "steel", name: "Steel", image: "/images/steel.jpg" },
   {
-    slug: "river-sand",
-    name: "River Sand",
-    tag: "Natural Construction Sand",
-    image: "/images/river-sand.jpg",
-
-    short:
-      "Naturally occurring sand for suitable building and construction applications.",
-
-    details:
-      "River sand is a naturally occurring construction material used in a range of building applications. Its suitability depends on the intended work and the quality and grading of the supplied material. Contact Kumaran Hardwares to discuss your project requirements.",
-
-    uses: [
-      "General building and construction work",
-      "Concrete and mortar applications, where suitable",
-      "Masonry and other building work"
-    ],
-
-    highlights: [
-      "Natural sand material",
-      "Used in different building applications",
-      "Application depends on material suitability"
-    ],
-
-    selectionNote:
-      "Tell us whether you need river sand for concrete, mortar, masonry or another application. We can discuss the material requirements with you.",
-
-    productType: "Natural sand",
-    grades: "To be confirmed on enquiry",
-    availability: "Confirm with our team",
-    pricing: "Quotation on enquiry"
+    id: "cement",
+    name: "Cement",
+    image: "/images/cement-brands/ultratech.webp",
+    fit: "pack",
   },
+];
 
+export const USES = [
+  "Concrete",
+  "Masonry",
+  "Plastering",
+  "Foundations",
+  "Reinforcement",
+  "Roadwork",
+  "Filling and levelling",
+];
+
+const brick = (name, image, zoom) => ({
+  slug: `${name.toLowerCase()}-bricks`,
+  name: `${name} Bricks`,
+  category: "bricks",
+  type: "Building brick",
+  images: [image],
+  zoom,
+  uses: ["Masonry"],
+  short: "Red building brick for walls and masonry.",
+  description: `${name} is one of seven brick varieties we supply. Tell us the wall you are building and the quantity, and we will confirm dimensions, specification and availability.`,
+  points: ["Wall construction", "Masonry work", "General building construction"],
+  bestFor: "Walls and masonry",
+});
+
+const cement = (slug, name, image, uses, description, points, bestFor) => ({
+  slug: `${slug}-cement`,
+  name: `${name} Cement`,
+  category: "cement",
+  type: "Cement",
+  images: [image],
+  fit: "pack",
+  uses,
+  short: bestFor,
+  description,
+  points,
+  bestFor,
+});
+
+export const CATALOGUE = [
   {
     slug: "m-sand",
     name: "M-Sand",
-    tag: "Manufactured Construction Sand",
-    image: "/images/m-sand.jpg",
-
-    short:
-      "Manufactured sand produced by crushing stone for suitable construction applications.",
-
-    details:
-      "M-Sand, also known as manufactured sand, is produced by crushing and processing stone. It is used as an alternative to natural sand in suitable construction applications. The appropriate grade depends on the work being carried out.",
-
-    uses: [
-      "Concrete production",
-      "Masonry work",
-      "Plastering, where the supplied grade is suitable",
-      "Other suitable construction applications"
+    category: "sand",
+    type: "Manufactured sand",
+    images: ["/images/m-sand.jpg"],
+    uses: ["Concrete", "Masonry", "Plastering", "Foundations"],
+    short: "Crushed and processed from hard granite, with a consistent particle size.",
+    description:
+      "M-Sand is made by crushing and processing hard granite stone. It is a reliable alternative to natural river sand and is widely used in modern construction. The right grade depends on the work, so tell us whether it is for concrete, masonry or plastering.",
+    points: [
+      "Suitable for concrete and RCC work",
+      "Consistent particle size and quality",
+      "Suits masonry and general building work",
+      "For plastering, ask us to confirm the grade",
     ],
-
-    highlights: [
-      "Produced from crushed stone",
-      "Manufactured construction sand",
-      "Different applications require suitable grades"
-    ],
-
-    selectionNote:
-      "Let us know whether your requirement is for concrete, masonry, plastering or another application so the suitable material can be discussed.",
-
-    productType: "Manufactured stone sand",
-    grades: "To be confirmed on enquiry",
-    availability: "Confirm with our team",
-    pricing: "Quotation on enquiry"
+    bestFor: "Concrete, foundations, columns, beams and masonry",
   },
-
+  {
+    slug: "river-sand",
+    name: "River Sand",
+    category: "sand",
+    type: "Natural sand",
+    images: ["/images/river-sand.jpg", "/images/river%20sandkh.jpeg"],
+    uses: ["Concrete", "Masonry"],
+    short: "Naturally occurring sand with a smooth texture and natural grain.",
+    description:
+      "River sand is natural sand chosen for its grain structure and smooth texture. Suitability depends on the quality and grading of the load, so tell us the work you have in mind and we will discuss what fits.",
+    points: [
+      "Naturally occurring sand",
+      "Smooth texture and natural grain structure",
+      "Used for masonry and concrete, depending on grading",
+    ],
+    bestFor: "Masonry, concrete preparation and general construction",
+  },
+  {
+    slug: "filling-sand",
+    name: "Filling Sand",
+    category: "sand",
+    type: "F-Sand",
+    images: [
+      "/images/filling%20sand.jpg",
+      "/images/filling%20sandkh.jpeg",
+      "/images/fiiling%20sandkh2.jpeg",
+      "/images/filling%20sandkh3.jpeg",
+      "/images/filling%20sandkh4.jpeg",
+    ],
+    uses: ["Filling and levelling", "Foundations"],
+    short: "For filling, levelling and preparing a site before building starts.",
+    description:
+      "Filling sand, also called F-Sand, is used to fill, level and prepare a construction site. It creates an even, stable base before further work. Tell us your site location and the quantity you need.",
+    points: [
+      "Site filling and levelling",
+      "Foundation and land preparation",
+      "Gives a more even working surface",
+    ],
+    bestFor: "Land filling, site preparation and levelling",
+  },
   {
     slug: "blue-metal",
     name: "Blue Metal",
-    tag: "Crushed Stone Aggregate",
-    image: "/images/blue-metal.jpg",
-
-    short:
-      "Crushed stone aggregate for concrete, foundations, roadwork and civil construction.",
-
-    details:
-      "Blue metal is a crushed stone aggregate used in building, infrastructure and civil construction projects. Different aggregate sizes may be suitable for different applications, so the required size should be confirmed before ordering.",
-
-    uses: [
+    category: "aggregate",
+    type: "Crushed stone aggregate",
+    images: ["/images/blue-metal.jpg"],
+    uses: ["Concrete", "Foundations", "Roadwork"],
+    short: "Crushed stone for concrete, foundations, roads and civil work.",
+    description:
+      "Blue metal is a crushed stone aggregate used in building, infrastructure and civil projects. Different sizes suit different work, so please confirm the aggregate size you need when you enquire.",
+    points: [
       "Concrete production",
       "Building foundations",
       "Road construction and related work",
-      "General civil construction applications"
+      "General civil construction",
     ],
-
-    highlights: [
-      "Crushed stone aggregate",
-      "Used in building and infrastructure work",
-      "Required size depends on the application"
+    bestFor: "Concrete, foundations and roadwork",
+  },
+  brick("SLB", "/images/SLB%20bricks.jpeg", 1.17),
+  brick("GAK", "/images/GAK%20bricks.jpeg"),
+  brick("HARI", "/images/HARI%20bricks.jpeg", 1.17),
+  brick("VEL", "/images/VEL%20bricks.jpeg"),
+  brick("VIP", "/images/VIP%20bricks.jpeg"),
+  brick("CBF", "/images/CBF%20bricks.jpeg"),
+  brick("VSP", "/images/VSP%20bricks.jpeg"),
+  {
+    slug: "steel",
+    name: "Construction Steel",
+    category: "steel",
+    type: "TMT and construction steel",
+    images: ["/images/steel.jpg", "/images/steelkh.jpeg"],
+    uses: ["Reinforcement", "Foundations"],
+    short: "Reinforcement steel for foundations and structures.",
+    description:
+      "Construction steel for reinforcement and structural work on residential and commercial projects. Tell us the type, bar size and quantity you need and we will confirm the specification.",
+    points: [
+      "Concrete reinforcement",
+      "Residential and commercial structures",
+      "Type, size and specification confirmed with you",
     ],
-
-    selectionNote:
-      "Tell us whether you need blue metal for concrete, foundation work, roadwork or another application. Please confirm the required aggregate size when enquiring.",
-
-    productType: "Crushed stone aggregate",
-    grades: "Sizes and grades to be confirmed on enquiry",
-    availability: "Confirm with our team",
-    pricing: "Quotation on enquiry"
-  }
+    bestFor: "RCC reinforcement and building structures",
+  },
+  cement(
+    "ultratech", "UltraTech", "/images/cement-brands/ultratech.webp",
+    ["Concrete", "Masonry", "Foundations"],
+    "UltraTech is widely used in residential, commercial and infrastructure construction, and suits a broad range of building work.",
+    ["Reliable strength and durability", "Suits different construction needs", "Residential and commercial projects"],
+    "House construction, foundations, concrete and masonry"
+  ),
+  cement(
+    "ramco", "Ramco", "/images/cement-brands/ramco.jpg",
+    ["Concrete", "Masonry", "Plastering"],
+    "Ramco is a well-known brand used across construction and building work, with dependable performance for everyday requirements.",
+    ["Consistent quality", "Suits general construction", "Supports durable building work"],
+    "Concrete, brickwork, plastering and homes"
+  ),
+  cement(
+    "dalmia-dsp", "Dalmia DSP", "/images/cement-brands/dalmia-dsp.png",
+    ["Concrete", "Foundations"],
+    "Dalmia DSP is designed for work that needs strength and dependable performance, from foundations to structural elements.",
+    ["Designed for strength and durability", "Suits structural applications", "Reliable construction performance"],
+    "Foundations, RCC work, columns, beams and slabs"
+  ),
+  cement(
+    "acc", "ACC", "/images/cement-brands/acc.webp",
+    ["Concrete", "Masonry", "Foundations"],
+    "ACC is an established brand used across residential and commercial construction for a range of building requirements.",
+    ["Established cement brand", "Suits multiple applications", "Supports quality building work"],
+    "Concrete, masonry, foundations and general work"
+  ),
+  cement(
+    "chettinad", "Chettinad", "/images/cement-brands/chettinad.png",
+    ["Concrete", "Masonry", "Plastering"],
+    "Chettinad is a recognised brand with products for various construction requirements on residential and commercial projects.",
+    ["Consistent construction quality", "Suits everyday building work", "Supports strong, durable structures"],
+    "House construction, concrete, plastering and masonry"
+  ),
+  cement(
+    "coromandel", "Coromandel", "/images/cement-brands/coromandel.jpg",
+    ["Concrete", "Masonry"],
+    "Coromandel is used for different building and construction applications where dependable cement is needed.",
+    ["Suits general construction", "Reliable building material", "Supports quality construction work"],
+    "Residential construction, concrete and masonry"
+  ),
+  cement(
+    "sankar", "Sankar", "/images/cement-brands/sankar.jpg",
+    ["Concrete", "Masonry", "Foundations"],
+    "Sankar is a recognised brand used in residential and commercial projects and for everyday building requirements.",
+    ["Suits various construction needs", "Dependable product choice", "Supports durable building work"],
+    "Concrete, foundations, masonry and general work"
+  ),
 ];
 
+// ======================================================================
+//  CLIENTS, AWARD AND NETWORK - exactly as supplied by the business
+// ======================================================================
 
-// Client success stories, exactly as supplied by the business.
-//  - materials:   materials supplied to this client
-//  - connections: business connections shared by the business
-//  - additional:  additional / potential connections (NOT confirmed partnerships)
 export const CLIENTS = [
   {
     name: "Kairo Constructions",
-    image: "/images/kairo-project.jpg",
+    logo: "/images/kairo-project.jpg",
     location: "Chennai",
     website: "https://kairoconstructions.com/",
     materials: ["River Sand", "M-Sand", "Blue Metal"],
-    connections: [
-      "Kairo Constructions",
-      "Home First Properties",
-      "Nova Construction"
-    ]
+    connections: ["Home First Properties", "Nova Construction"],
   },
   {
     name: "MK Builders & Developers",
-    image: "/images/mk-builders-project.jpg",
+    logo: "/images/mk-builders-project.jpg",
     location: "Hyderabad",
     materials: ["M-Sand", "River Sand", "Blue Metal"],
-    connections: [
-      "MK Construction",
-      "Kathavarayan Civil Contractor",
-      "Ram Kumar Builder"
-    ]
+    connections: ["MK Construction", "Kathavarayan Civil Contractor", "Ram Kumar Builder"],
   },
   {
     name: "Shanmugam Builders",
-    image: "/images/shanmugam-project.jpg",
+    logo: "/images/shanmugam-project.jpg",
     location: "",
     materials: ["M-Sand", "River Sand", "Blue Metal"],
-    connections: [
-      "Shanmugam Builders",
-      "Babu Civil Contractor",
-      "Harshini Builder"
-    ]
-  }
+    connections: ["Babu Civil Contractor", "Harshini Builder"],
+  },
 ];
+
+export const AWARD = {
+  title: "Best Supplier Award",
+  from: "Kairo",
+  date: "25 June 2023",
+  image: "/images/awardkh.jpeg",
+};
 
 // icon names are mapped to lucide icons in App.jsx
 export const NETWORK = [
-  { name: "Architects", icon: "Ruler", text: "Design professionals for planning your project." },
-  { name: "Civil Contractors", icon: "HardHat", text: "Site teams who turn plans into buildings." },
-  { name: "TMT Steel Suppliers", icon: "Hammer", text: "Reinforcement steel for structural work." },
-  { name: "Cement Suppliers", icon: "Package", text: "Cement for concrete, mortar and plaster." },
-  { name: "Brick Suppliers", icon: "Boxes", text: "Bricks for walls and masonry." },
-  { name: "Plumbers", icon: "Droplets", text: "Water supply and drainage work." },
-  { name: "Electricians", icon: "Zap", text: "Wiring and electrical installation." },
-  { name: "Pest Control Services", icon: "Bug", text: "Protection for new and existing buildings." },
-  { name: "Painting Contractors", icon: "Paintbrush", text: "Finishing and painting services." },
-  { name: "Tiles & Marble Suppliers", icon: "LayoutGrid", text: "Flooring and wall finishes." },
-];
-
-// Add real photographs to /public/images and update captions here.
-export const GALLERY = [
-  {
-    src: "/images/river-sand.jpg",
-    caption: "Natural River Sand"
-  },
-  {
-    src: "/images/m-sand.jpg",
-    caption: "Manufactured M-Sand"
-  },
-  {
-    src: "/images/blue-metal.jpg",
-    caption: "Blue Metal Aggregates"
-  },
-  {
-    src: "/images/material-stockyard.jpg",
-    caption: "Material Stockyard"
-  },
-  {
-    src: "/images/loading-delivery.jpg",
-    caption: "Loading and Delivery"
-  },
-  {
-    src: "/images/construction-site.jpg",
-    caption: "Construction Site"
-  }
+  { name: "Architects", icon: "Ruler" },
+  { name: "Civil contractors", icon: "HardHat" },
+  { name: "TMT steel suppliers", icon: "Hammer" },
+  { name: "Cement suppliers", icon: "Package" },
+  { name: "Brick suppliers", icon: "Boxes" },
+  { name: "Plumbers", icon: "Droplets" },
+  { name: "Electricians", icon: "Zap" },
+  { name: "Pest control", icon: "Bug" },
+  { name: "Painting contractors", icon: "Paintbrush" },
+  { name: "Tiles and marble", icon: "LayoutGrid" },
 ];

@@ -1,511 +1,824 @@
-﻿
-import { useState, useEffect, useRef, useCallback } from "react";
-
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Menu, X, ArrowRight, ArrowDown, Phone, Mail, MapPin, Clock, Globe,
-  ExternalLink, MessageCircle, Send, ShieldCheck, Users, Truck,
-  Handshake, MessagesSquare, CheckCircle, Sun, Moon, Building2,
-  Ruler, HardHat, Hammer, Package, Boxes, Droplets, Zap, Bug,
-  Paintbrush, LayoutGrid, ChevronDown
+  ArrowRight, ArrowUpRight, Award, Boxes, Bug, Check, Clock, Droplets,
+  Hammer, HardHat, LayoutGrid, List, Mail, MapPin, Menu, MessageCircle, Package,
+  Paintbrush, Phone, Ruler, Search, X, Zap,
 } from "lucide-react";
 
 import "./App.css";
-import { COMPANY, PRODUCTS, CLIENTS, NETWORK, GALLERY } from "./data";
+import { AWARD, CATALOGUE, CATEGORIES, CLIENTS, COMPANY, NETWORK, USES } from "./data";
+import { DELIVERY_VIDEOS } from "./GalleryData";
+import Gallery, { Dialog } from "./Gallery";
 
 /* =========================================================
-   NAVIGATION AND HELPERS
+   HELPERS
 ========================================================= */
 
 const NAV = [
-  ["Home", "#home"],
-  ["About", "#about"],
-  ["Owner", "#owner"],
-  ["Products", "#products"],
-  ["Why Choose Us", "#why-us"],
+  ["Materials", "#materials"],
+  ["Estimator", "#estimator"],
+  ["Clients", "#clients"],
   ["Gallery", "#gallery"],
+  ["About", "#about"],
   ["Contact", "#contact"],
 ];
 
 const NETWORK_ICONS = {
-  Ruler, HardHat, Hammer, Package, Boxes,
-  Droplets, Zap, Bug, Paintbrush, LayoutGrid,
+  Ruler, HardHat, Hammer, Package, Boxes, Droplets, Zap, Bug, Paintbrush, LayoutGrid,
 };
 
+const BY_SLUG = Object.fromEntries(CATALOGUE.map((item) => [item.slug, item]));
+const inCategory = (id) => CATALOGUE.filter((item) => item.category === id);
+
+const plain = (text) => text.toLowerCase().replace(/-/g, "");
+
+// The words a material can be found by. Both "M-Sand" spellings are kept, and
+// matching is by start of word, so "cement" does not find "reinforcement".
+const TOKENS = new Map(
+  CATALOGUE.map((item) => {
+    const categoryName = CATEGORIES.find((c) => c.id === item.category).name;
+    const text = [item.name, item.type, categoryName, item.bestFor, ...item.uses].join(" ");
+    return [item, `${plain(text)} ${text.toLowerCase().replace(/-/g, " ")}`.split(/[\s,]+/)];
+  })
+);
+
+const startsWithAll = (tokens, query) =>
+  plain(query).split(/\s+/).filter(Boolean).every((word) => tokens.some((t) => t.startsWith(word)));
+const findMaterials = (query) => CATALOGUE.filter((item) => startsWithAll(TOKENS.get(item), query));
+
 const waLink = (message) =>
-  COMPANY.whatsapp
-    ? `https://wa.me/${COMPANY.whatsapp}?text=${encodeURIComponent(message)}`
-    : null;
+  `https://wa.me/${COMPANY.whatsapp}?text=${encodeURIComponent(message)}`;
+const telLink = (number) => `tel:${number.replace(/[^\d+]/g, "")}`;
+const MAP_LINK = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(COMPANY.address)}`;
+const askAbout = (what) => waLink(`Hello ${COMPANY.name}, I would like to enquire about ${what}.`);
+const HELLO = `Hello ${COMPANY.name}, I would like to enquire about building materials.`;
 
-const telLink = () =>
-  COMPANY.phone
-    ? `tel:${COMPANY.phone.replace(/[^\d+]/g, "")}`
-    : null;
+const scrollToId = (id) => document.getElementById(id)?.scrollIntoView();
 
-const existingConnections = [
-  ...new Set(CLIENTS.flatMap((client) => client.connections || [])),
-];
+/* Each material has its own link (#material-m-sand), so it can be shared
+   and the phone's Back button closes it. */
+const slugFromHash = () => {
+  const slug = window.location.hash.replace("#material-", "");
+  return BY_SLUG[slug] ? slug : null;
+};
 
-const targetConnections = [
-  ...new Set(CLIENTS.flatMap((client) => client.additional || [])),
-];
-
-/* =========================================================
-   REVEAL ANIMATION
-========================================================= */
-
-function Reveal({ children, className = "", delay = 0 }) {
-  const ref = useRef(null);
+function useOpenMaterial() {
+  const [slug, setSlug] = useState(slugFromHash);
 
   useEffect(() => {
-    const element = ref.current;
-    if (!element) return;
+    const sync = () => setSlug(slugFromHash());
+    window.addEventListener("popstate", sync);
+    return () => window.removeEventListener("popstate", sync);
+  }, []);
 
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          element.classList.add("in");
-          observer.disconnect();
-        }
-      },
-      { threshold: 0.12 }
-    );
+  const open = useCallback((next) => {
+    const method = slugFromHash() ? "replaceState" : "pushState";
+    window.history[method](null, "", `#material-${next}`);
+    setSlug(next);
+  }, []);
 
-    observer.observe(element);
-    return () => observer.disconnect();
+  const close = useCallback(() => {
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    setSlug(null);
+  }, []);
+
+  return { item: slug ? BY_SLUG[slug] : null, open, close };
+}
+
+const isOpenNow = () => {
+  const hour = Number(
+    new Intl.DateTimeFormat("en-GB", {
+      hour: "2-digit", hourCycle: "h23", timeZone: "Asia/Kolkata",
+    }).format(new Date())
+  );
+  return hour >= COMPANY.opens && hour < COMPANY.closes;
+};
+
+function OpenStatus() {
+  const [open, setOpen] = useState(isOpenNow);
+
+  useEffect(() => {
+    const timer = setInterval(() => setOpen(isOpenNow()), 60_000);
+    return () => clearInterval(timer);
   }, []);
 
   return (
-    <div
-      ref={ref}
-      className={`reveal ${className}`}
-      style={{ transitionDelay: `${delay}ms` }}
-    >
-      {children}
-    </div>
+    <span className={`status ${open ? "is-open" : ""}`}>
+      {open ? "Open now, until 9 PM" : "Closed now, opens 8 AM"}
+    </span>
+  );
+}
+
+function Picture({ item, src = item.images?.[0] ?? item.image, alt = "", eager = false }) {
+  return (
+    <span className={`pic ${item.fit === "pack" ? "is-pack" : ""}`}>
+      <img
+        src={src}
+        alt={alt}
+        loading={eager ? "eager" : "lazy"}
+        style={item.zoom ? { transform: `scale(${item.zoom})`, transformOrigin: "50% 6%" } : undefined}
+      />
+    </span>
   );
 }
 
 /* =========================================================
-   IMAGE WITH FALLBACK
+   SEARCH WITH SUGGESTIONS
+   Typing lists matching materials. Choosing one opens it; Enter or the
+   Search button shows every match in the catalogue.
 ========================================================= */
 
-function Img({ src, alt, className = "" }) {
-  const [failed, setFailed] = useState(false);
+const MAX_SUGGESTIONS = 6;
 
-  if (!src || failed) {
-    return (
-      <div className={`img-fallback ${className}`} role="img" aria-label={alt}>
-        <Building2 size={34} />
-        <span>{alt}</span>
-      </div>
-    );
+function suggestionsFor(text) {
+  const query = text.trim();
+  if (!query) {
+    return CATEGORIES.map((c) => ({
+      key: c.id, picture: c, label: c.name, search: c.name,
+      note: inCategory(c.id).map((item) => item.name).slice(0, 3).join(", "),
+    }));
   }
-
-  return (
-    <img
-      src={src}
-      alt={alt}
-      className={className}
-      loading="lazy"
-      onError={() => setFailed(true)}
-    />
-  );
+  const matches = findMaterials(query);
+  // Materials whose own name matches come before matches on use or type.
+  const named = (item) => startsWithAll(`${plain(item.name)} ${item.name.toLowerCase()}`.split(/[\s-]+/), query);
+  return [
+    ...[...matches].sort((a, b) => named(b) - named(a)).slice(0, MAX_SUGGESTIONS).map((item) => ({
+      key: item.slug, picture: item, label: item.name, note: item.bestFor, slug: item.slug,
+    })),
+    {
+      key: "all",
+      label: matches.length
+        ? `See all results for “${query}” (${matches.length})`
+        : `Nothing found for “${query}”. Search anyway`,
+      search: query,
+    },
+  ];
 }
 
-/* =========================================================
-   SECTION HEADING
-========================================================= */
+function SearchBox({ id, value, onChange, onSearch, onOpenItem, placeholder, className = "" }) {
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+  const inputRef = useRef(null);
+  const options = suggestionsFor(value);
 
-function SectionHead({ tag, title, em, text, light = false }) {
-  return (
-    <Reveal className={`section-head ${light ? "light" : ""}`}>
-      <span className="tag">{tag}</span>
-      <h2>
-        {title} {em && <em>{em}</em>}
-      </h2>
-      {text && <p>{text}</p>}
-    </Reveal>
-  );
-}
+  const close = () => {
+    setOpen(false);
+    setActive(-1);
+  };
 
-/* =========================================================
-   THEME
-========================================================= */
+  const search = (text) => {
+    onChange(text);
+    close();
+    inputRef.current.blur(); // Puts the phone keyboard away so results show.
+    onSearch(text);
+  };
 
-function useTheme() {
-  const [theme, setTheme] = useState(() => {
-    try {
-      return localStorage.getItem("kh-theme") || "light";
-    } catch {
-      return "light";
+  const choose = (option) => {
+    if (!option.slug) return search(option.search);
+    close();
+    onOpenItem(option.slug);
+  };
+
+  const onKeyDown = (event) => {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      setOpen(true);
+      setActive((current) =>
+        current < 0 ? (step > 0 ? 0 : options.length - 1) : (current + step + options.length) % options.length
+      );
+    } else if (event.key === "Enter" && open && options[active]) {
+      event.preventDefault();
+      choose(options[active]);
+    } else if (event.key === "Escape" && open) {
+      event.preventDefault(); // First Escape closes the list and keeps the text.
+      close();
     }
-  });
+  };
 
-  useEffect(() => {
-    document.documentElement.setAttribute("data-theme", theme);
-
-    try {
-      localStorage.setItem("kh-theme", theme);
-    } catch {
-      // Theme still works for this visit.
-    }
-  }, [theme]);
-
-  const toggleTheme = () =>
-    setTheme((current) => (current === "light" ? "dark" : "light"));
-
-  return { theme, toggleTheme };
-}
-
-const HEADER_NAV = [
-  ["Home", "#home"],
-  ["About Us", "#about"],
-  ["Products", "#products", true],
-  ["Why Us", "#why-us"],
-  ["Gallery", "#gallery"],
-  ["Contact Us", "#contact"],
-];
-
-function LogoMark({ size = 52 }) {
   return (
-    <svg
-      className="kh-logo-mark"
-      width={size}
-      height={(size * 56) / 70}
-      viewBox="0 0 70 56"
-      aria-hidden="true"
+    <form
+      className={`search ${className}`}
+      role="search"
+      onSubmit={(event) => {
+        event.preventDefault();
+        search(value.trim());
+      }}
     >
-      <path fill="#ff8a1f" d="M0 0h17v23L40 0h21L31 30 17 42v14H0z" />
-      <path fill="#fff" d="M25 36l18-14 27 34H46L36 44z" />
-      <path fill="#ff8a1f" d="M39 36l6-4 9 12h-9z" opacity=".95" />
+      <Search size={20} />
+      <input
+        ref={inputRef}
+        id={id}
+        type="search"
+        role="combobox"
+        autoComplete="off"
+        aria-label="Search materials and brands"
+        aria-expanded={open}
+        aria-controls={`${id}-options`}
+        aria-autocomplete="list"
+        aria-activedescendant={open && active >= 0 ? `${id}-option-${active}` : undefined}
+        placeholder={placeholder}
+        value={value}
+        onChange={(event) => {
+          onChange(event.target.value);
+          setOpen(true);
+          setActive(-1);
+        }}
+        onFocus={() => setOpen(true)}
+        onClick={() => setOpen(true)}
+        onBlur={close}
+        onKeyDown={onKeyDown}
+      />
+      <button type="submit" className="btn btn-orange">Search</button>
+
+      {open && (
+        // preventDefault keeps focus in the input, so a click is not lost to blur.
+        <div className="suggest" onMouseDown={(event) => event.preventDefault()}>
+          {!value.trim() && <p>Browse by type</p>}
+          <ul id={`${id}-options`} role="listbox" aria-label="Suggestions">
+            {options.map((option, i) => (
+              <li
+                key={option.key}
+                id={`${id}-option-${i}`}
+                role="option"
+                aria-selected={i === active}
+                className={option.picture ? "" : "is-all"}
+                ref={i === active ? (el) => el?.scrollIntoView({ block: "nearest", behavior: "instant" }) : null}
+                onMouseMove={() => i !== active && setActive(i)}
+                onClick={() => choose(option)}
+              >
+                {option.picture ? <Picture item={option.picture} /> : <Search size={18} />}
+                <span>
+                  {option.label}
+                  {option.note && <small>{option.note}</small>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </form>
+  );
+}
+
+/* =========================================================
+   HEADER
+========================================================= */
+
+/* The supplied logo is orange and white, for dark backgrounds. "logo-ink"
+   turns only its white parts dark so the same file works on white. */
+function LogoFilter() {
+  return (
+    <svg width="0" height="0" className="sr" aria-hidden="true">
+      <filter id="logo-ink" colorInterpolationFilters="sRGB">
+        <feColorMatrix
+          values="1 0 -1.06 0 .159  0 1 -1.06 0 .159  0 0 -.06 0 .159  0 0 0 1 0"
+        />
+      </filter>
     </svg>
   );
 }
 
-function Brand({ onClick }) {
+function Brand() {
   return (
-    <a
-      className="brand kh-brand"
-      href="#home"
-      onClick={onClick}
-      aria-label="Kumaran Hardwares home"
-    >
-    <img
-  src="/images/kumaran_logo_K_-removebg-preview.png"
-  alt="Kumaran logo"
-  className="kh-logo-image"
-/>
-      <span className="kh-wordmark">
-        <strong>KUMARAN</strong>
-        <small>HARDWARES</small>
+    <a className="brand" href="#home" aria-label={`${COMPANY.name}, home`}>
+      <span className="mark">
+        <img src="/images/kumaran_logo_K_-removebg-preview.png" alt="" />
+      </span>
+      <span>
+        Kumaran
+        <br />
+        Hardwares
       </span>
     </a>
   );
 }
 
 function Header() {
-  const [open, setOpen] = useState(false);
-  const [solid, setSolid] = useState(false);
-  const [active, setActive] = useState("#home");
-  const { theme, toggleTheme } = useTheme();
-
-  useEffect(() => {
-    const onScroll = () => setSolid(window.scrollY > 30);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-
-  useEffect(() => {
-    const onKey = (e) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-
-  useEffect(() => {
-    const ids = HEADER_NAV.map(([, href]) => href.slice(1));
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            setActive(`#${entry.target.id}`);
-          }
-        });
-      },
-      { rootMargin: "-45% 0px -50% 0px" }
-    );
-
-    ids.forEach((id) => {
-      const el = document.getElementById(id);
-      if (el) observer.observe(el);
-    });
-
-    return () => observer.disconnect();
-  }, []);
-
-  const close = () => setOpen(false);
+  const [menu, setMenu] = useState(false);
 
   return (
-    <header className={`header ${solid ? "solid" : ""}`}>
-      <div className="header-inner">
-        <Brand onClick={close} />
-
-        <button
-          type="button"
-          className="burger"
-          aria-label="Toggle navigation"
-          aria-expanded={open}
-          onClick={() => setOpen((v) => !v)}
-        >
-          {open ? <X /> : <Menu />}
-        </button>
-
-        <nav className={`nav kh-nav ${open ? "open" : ""}`}>
-          <div className="kh-links">
-            {HEADER_NAV.map(([label, href, hasMenu]) => (
-              <div
-                className={`kh-item ${hasMenu ? "has-menu" : ""}`}
-                key={href}
-              >
-                <a
-                  href={href}
-                  className={active === href ? "is-active" : ""}
-                  onClick={close}
-                >
-                  {label}
-                  {hasMenu && <ChevronDown size={14} />}
-                </a>
-
-                {hasMenu && (
-                  <div className="kh-dropdown">
-                    {PRODUCTS.map((p) => (
-                      <a key={p.slug} href="#products" onClick={close}>
-                        {p.name}
-                      </a>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-
-          <div className="kh-actions">
-            <button
-              type="button"
-              className="theme-toggle kh-theme"
-              onClick={toggleTheme}
-              aria-label={`Switch to ${theme === "light" ? "dark" : "bright"} mode`}
-            >
-              {theme === "light" ? <Moon size={17} /> : <Sun size={17} />}
-            </button>
-
-            <a className="kh-quote" href="#contact" onClick={close}>
-              Get a Quote <ArrowRight size={16} />
-            </a>
-          </div>
-        </nav>
+    <>
+      <div className="topbar">
+        <div className="wrap">
+          <OpenStatus />
+          <a href={MAP_LINK} target="_blank" rel="noreferrer">
+            <MapPin size={15} /> {COMPANY.city}
+          </a>
+          <a className="push" href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a>
+          <a href={telLink(COMPANY.phone)}>
+            <Phone size={15} /> {COMPANY.phone}
+          </a>
+        </div>
       </div>
-    </header>
+
+      <header className="header">
+        <div className="wrap">
+          <Brand />
+          <nav id="site-nav" className={menu ? "is-open" : ""} aria-label="Main">
+            {NAV.map(([label, href]) => (
+              <a key={href} href={href} onClick={() => setMenu(false)}>{label}</a>
+            ))}
+          </nav>
+          <a className="btn btn-dark quote-btn" href="#contact">Get a quote</a>
+          <button
+            type="button"
+            className="burger"
+            aria-label="Menu"
+            aria-controls="site-nav"
+            aria-expanded={menu}
+            onClick={() => setMenu((open) => !open)}
+          >
+            {menu ? <X /> : <Menu />}
+          </button>
+        </div>
+      </header>
+    </>
   );
 }
 
-
 /* =========================================================
-   HERO WITH QUARRY SUNRISE VIDEO BACKGROUND
-   Video file: public/videos/quarry-sunrise.mp4
+   HERO
 ========================================================= */
 
-function QuarryScene() {
+const PANELS = [
+  { category: "sand", text: "M-Sand, river sand and filling sand", image: "/images/river-sand.jpg" },
+  { category: "aggregate", text: "Crushed stone for concrete, foundations and roads", video: "/videos/quarry-sunrise.mp4", image: "/images/blue-metal.jpg" },
+  { category: "bricks", text: "Seven varieties for walls and masonry", image: "/images/VIP%20bricks.jpeg" },
+  { category: "steel", text: "Reinforcement for foundations and structures", image: "/images/steelkh.jpeg" },
+  {
+    category: "cement", text: "UltraTech, Ramco, Dalmia and four more brands",
+    packs: ["/images/cement-brands/ramco.jpg", "/images/cement-brands/ultratech.webp", "/images/cement-brands/coromandel.jpg"],
+  },
+];
+
+function PanelMedia({ panel, playing }) {
   const videoRef = useRef(null);
 
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
-
-    video.muted = true;
-    video.defaultMuted = true;
-
-    const playPromise = video.play();
-
-    if (playPromise && typeof playPromise.catch === "function") {
-      playPromise.catch(() => {
-        // Keep the fallback background if autoplay is blocked.
+    if (playing && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      video.muted = true;
+      video.play().catch(() => {
+        // Autoplay blocked: the poster image stays in place.
       });
+    } else {
+      video.pause();
     }
-  }, []);
+  }, [playing]);
 
-  return (
-    <div className="qh-scene">
-      <video
-        ref={videoRef}
-        className="qh-video"
-        autoPlay
-        muted
-        loop
-        playsInline
-        preload="auto"
-        poster="/images/blue-metal.jpg"
-      >
-        <source
-          src="/videos/quarry-sunrise.mp4"
-          type="video/mp4"
-        />
-        Your browser does not support HTML video.
-      </video>
-
-      <div className="qh-shade"></div>
-    </div>
+  if (panel.packs) {
+    return <div className="packs">{panel.packs.map((src) => <img key={src} src={src} alt="" />)}</div>;
+  }
+  return panel.video ? (
+    <video ref={videoRef} src={panel.video} poster={panel.image} muted loop playsInline preload="auto" />
+  ) : (
+    <img src={panel.image} alt="" />
   );
 }
 
-function Hero() {
+/* Five material panels. Pointing at one opens it and a click shows that range.
+   On a touch screen the first tap opens the panel and the second shows the range. */
+function MaterialPanels({ onCategory }) {
+  const [active, setActive] = useState(1);
+  const pressedWith = useRef("");
+
   return (
-    <section className="hero qh-hero" id="home">
-      <QuarryScene />
-
-      <div className="qh-inner">
-        <Reveal className="qh-content">
-          <span className="qh-eyebrow">
-            YOUR TRUSTED CONSTRUCTION
-            <br />
-            MATERIAL SUPPLIER <i />
-          </span>
-
-          <h1>
-            <span>Strong foundations.</span>
-            <em>Stronger futures.</em>
-          </h1>
-
-          <p className="qh-tagline">
-            Quality Materials <b>|</b> Reliable Supply <b>|</b> Built to Last
-          </p>
-
-          <a className="qh-cta" href="#products">
-            Explore Our Products <ArrowRight size={18} />
-          </a>
-
-          <div className="qh-trust">
-            <div>
-              <ShieldCheck size={38} strokeWidth={1.5} />
-              <span>Premium<br />Quality</span>
-            </div>
-            <div>
-              <Truck size={38} strokeWidth={1.5} />
-              <span>On-Time<br />Delivery</span>
-            </div>
-            <div>
-              <Handshake size={38} strokeWidth={1.5} />
-              <span>Trusted<br />Partner</span>
-            </div>
-          </div>
-        </Reveal>
-      </div>
-
-      <a href="#about" className="qh-scroll" aria-label="Scroll down">
-        <ArrowDown size={18} />
-      </a>
-    </section>
-  );
-}
-
-/* =========================================================
-   OWNER SPOTLIGHT
-========================================================= */
-
-function OwnerSpotlight() {
-  return (
-    <section className="owner-section" id="owner">
-      <div className="owner-orbit orbit-one" />
-      <div className="owner-orbit orbit-two" />
-
-      <div className="container owner-grid">
-        <Reveal className="owner-photo-column">
-          <div className="owner-photo-glow" />
-          <div className="owner-photo-frame">
-            <Img
-              src={COMPANY.ownerPhoto}
-              alt={`${COMPANY.owner}, owner of ${COMPANY.name}`}
-              className="owner-photo"
+    <ul className="panels">
+      {PANELS.map((panel, i) => {
+        const { name } = CATEGORIES.find((c) => c.id === panel.category);
+        const total = inCategory(panel.category).length;
+        const isActive = i === active;
+        return (
+          <li
+            key={panel.category}
+            className={`${isActive ? "is-active" : ""} ${panel.packs ? "is-light" : ""}`}
+            onPointerEnter={(event) => event.pointerType === "mouse" && setActive(i)}
+          >
+            <PanelMedia panel={panel} playing={isActive} />
+            <button
+              type="button"
+              aria-label={isActive ? `See our ${name.toLowerCase()}` : `Show ${name.toLowerCase()}`}
+              onPointerDown={(event) => {
+                pressedWith.current = event.pointerType;
+              }}
+              onClick={() => {
+                // A mouse has already opened the panel by pointing at it.
+                if (isActive || pressedWith.current === "mouse") onCategory(panel.category);
+                else setActive(i);
+                pressedWith.current = "";
+              }}
             />
+            <div className="panel-text">
+              <strong>{name}</strong>
+              <div>
+                <p>{panel.text}</p>
+                <span className="btn">
+                  {total > 1 ? `See all ${total}` : "See details"} <ArrowRight size={17} />
+                </span>
+              </div>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function Hero({ onSearch, onOpenItem, onCategory }) {
+  const [text, setText] = useState("");
+
+  return (
+    <section className="hero" id="home">
+      <div className="wrap hero-head">
+        <h1>Materials for every stage of your build</h1>
+        <p>Sand, blue metal, bricks, steel and cement, supplied from Valasaravakkam, Chennai.</p>
+        <SearchBox
+          id="hero-search"
+          value={text}
+          onChange={setText}
+          onSearch={onSearch}
+          onOpenItem={onOpenItem}
+          placeholder="What do you need?"
+        />
+      </div>
+
+      <MaterialPanels onCategory={onCategory} />
+
+      <ul className="wrap facts">
+        <li><HardHat size={24} /><span><strong>{COMPANY.experienceYears}+ years</strong>in the business</span></li>
+        <li><Award size={24} /><span><strong>{AWARD.title}</strong>from {AWARD.from}, {AWARD.date.slice(-4)}</span></li>
+        <li><Clock size={24} /><span><strong>Open every day</strong>8 AM to 9 PM</span></li>
+        <li><Phone size={24} /><a href={telLink(COMPANY.phone)}><strong>{COMPANY.phone}</strong>Call for a quote</a></li>
+      </ul>
+    </section>
+  );
+}
+
+/* =========================================================
+   CATALOGUE
+========================================================= */
+
+const NO_FILTERS = { query: "", category: "all", use: "" };
+
+function Catalogue({ filters, setFilters, onSearch, onOpenItem }) {
+  const { query, category, use } = filters;
+  const change = (part) => setFilters((current) => ({ ...current, ...part }));
+  const [sort, setSort] = useState("range");
+  const [view, setView] = useState("grid");
+
+  const results = useMemo(() => {
+    const found = findMaterials(query).filter(
+      (item) =>
+        (category === "all" || item.category === category) && (!use || item.uses.includes(use))
+    );
+    return sort === "name" ? found.sort((a, b) => a.name.localeCompare(b.name)) : found;
+  }, [query, category, use, sort]);
+
+  const filtered = query || use || category !== "all";
+  const reset = () => setFilters(NO_FILTERS);
+
+  return (
+    <section className="section" id="materials">
+      <div className="wrap">
+        <div className="head-row">
+          <h2>Materials catalogue</h2>
+          <p>Choose a material to see photographs, uses and how to enquire.</p>
+        </div>
+
+        <div className="cats" role="group" aria-label="Material category">
+          <button type="button" aria-pressed={category === "all"} onClick={() => change({ category: "all" })}>
+            <span className="pic is-all"><LayoutGrid size={26} /></span>
+            <span>All<small>{CATALOGUE.length}</small></span>
+          </button>
+          {CATEGORIES.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              aria-pressed={category === c.id}
+              onClick={() => change({ category: c.id })}
+            >
+              <Picture item={c} />
+              <span>{c.name}<small>{inCategory(c.id).length}</small></span>
+            </button>
+          ))}
+        </div>
+
+        <div className="tools" id="results">
+          <SearchBox
+            id="catalogue-search"
+            className="is-compact"
+            value={query}
+            onChange={(text) => change({ query: text })}
+            onSearch={onSearch}
+            onOpenItem={onOpenItem}
+            placeholder="Search materials and brands"
+          />
+          <select id="filter-use" value={use} onChange={(e) => change({ use: e.target.value })} aria-label="Filter by use">
+            <option value="">Any use</option>
+            {USES.map((name) => <option key={name}>{name}</option>)}
+          </select>
+          <select id="sort-by" value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort by">
+            <option value="range">Sort by type</option>
+            <option value="name">Sort A to Z</option>
+          </select>
+          <div className="views" role="group" aria-label="Layout">
+            <button type="button" aria-pressed={view === "grid"} onClick={() => setView("grid")} aria-label="Grid view">
+              <LayoutGrid size={18} />
+            </button>
+            <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")} aria-label="List view">
+              <List size={18} />
+            </button>
+          </div>
+        </div>
+
+        <p className="count" role="status">
+          {results.length} {results.length === 1 ? "material" : "materials"}
+          {filtered && <button type="button" className="link" onClick={reset}>Clear filters</button>}
+        </p>
+
+        {results.length > 0 ? (
+          <ul className={`items is-${view}`}>
+            {results.map((item) => (
+              <li key={item.slug}>
+                <button type="button" className="item-main" onClick={() => onOpenItem(item.slug)}>
+                  <Picture item={item} />
+                  <span className="item-text">
+                    <strong>{item.name}</strong>
+                    {item.type !== "Cement" && <em>{item.type}</em>}
+                    <span>{item.short}</span>
+                  </span>
+                  <span className="item-more">View details <ArrowRight size={16} /></span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="empty">
+            <h3>Nothing matches those filters</h3>
+            <p>Clear them to see everything, or ask us directly.</p>
+            <button type="button" className="btn btn-dark" onClick={reset}>Clear filters</button>
+            <a className="btn" href={waLink(`Hello ${COMPANY.name}, do you supply ${query || "this material"}?`)} target="_blank" rel="noreferrer">
+              <MessageCircle size={17} /> Ask on WhatsApp
+            </a>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function MaterialDialog({ item, onClose, onOpenItem }) {
+  const [image, setImage] = useState(item.images[0]);
+  const related = inCategory(item.category).filter((other) => other !== item).slice(0, 4);
+
+  return (
+    <Dialog label={item.name} className="sheet" onClose={onClose}>
+      <div className="sheet-grid">
+        <div>
+          <Picture item={item} src={image} alt={item.name} eager />
+          {item.images.length > 1 && (
+            <div className="thumbs">
+              {item.images.map((src, i) => (
+                <button
+                  key={src}
+                  type="button"
+                  aria-pressed={src === image}
+                  aria-label={`Photo ${i + 1} of ${item.images.length}`}
+                  onClick={() => setImage(src)}
+                >
+                  <img src={src} alt="" />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div>
+          <h2>{item.name}</h2>
+          <p>{item.description}</p>
+          <ul className="ticks">
+            {item.points.map((point) => (
+              <li key={point}><Check size={17} /> {point}</li>
+            ))}
+          </ul>
+          <dl className="specs">
+            <div><dt>Type</dt><dd>{item.type}</dd></div>
+            <div className="wide"><dt>Best for</dt><dd>{item.bestFor}</dd></div>
+            <div><dt>Grade and size</dt><dd>Confirmed on enquiry</dd></div>
+          </dl>
+
+          <div className="ask">
+            <a className="btn btn-orange" href={askAbout(item.name)} target="_blank" rel="noreferrer">
+              <MessageCircle size={18} /> Enquire on WhatsApp
+            </a>
+            <a className="btn" href={telLink(COMPANY.phone)}>
+              <Phone size={17} /> Call us
+            </a>
+          </div>
+        </div>
+      </div>
+
+      {related.length > 0 && (
+        <div className="related">
+          <h3>More {CATEGORIES.find((c) => c.id === item.category).name.toLowerCase()}</h3>
+          <div>
+            {related.map((other) => (
+              <button key={other.slug} type="button" onClick={() => onOpenItem(other.slug)}>
+                <Picture item={other} />
+                {other.name}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </Dialog>
+  );
+}
+
+/* =========================================================
+   ESTIMATOR
+   Standard site arithmetic. Dimensions are in feet and inches because
+   that is how slabs and walls are usually described on site.
+========================================================= */
+
+const FT3_TO_M3 = 0.0283168;
+const FT2_TO_M2 = 0.092903;
+const M3_TO_CFT = 35.3147;
+const BAG_M3 = 0.0347; // one 50 kg bag of cement
+
+// Nominal mixes, cement : sand : aggregate
+const MIXES = { M15: [1, 2, 4], M20: [1, 1.5, 3], M25: [1, 1, 2] };
+
+function concreteFor(length, width, inches, grade) {
+  const [c, s, a] = MIXES[grade];
+  // Dry materials take about 54% more volume than the finished concrete.
+  const part = (length * width * (inches / 12) * FT3_TO_M3 * 1.54) / (c + s + a);
+  return {
+    cement: Math.ceil((part * c) / BAG_M3),
+    sand: Math.ceil(part * s * M3_TO_CFT),
+    metal: Math.ceil(part * a * M3_TO_CFT),
+  };
+}
+
+// Bricks of 230 x 110 x 75 mm with 10 mm joints, laid in 1:6 mortar.
+function wallFor(length, height, inches) {
+  const area = length * height * FT2_TO_M2;
+  const full = inches === 9;
+  const net = (area / (0.24 * 0.085)) * (full ? 2 : 1);
+  const mortar = area * (full ? 0.23 : 0.11) - net * 0.23 * 0.11 * 0.075;
+  const part = (mortar * 1.33) / 7;
+  return {
+    bricks: Math.ceil((net * 1.05) / 10) * 10, // 5% for breakage
+    cement: Math.ceil(part / BAG_M3),
+    sand: Math.ceil(part * 6 * M3_TO_CFT),
+  };
+}
+
+function NumberField({ id, label, suffix, value, onChange }) {
+  return (
+    <label htmlFor={id}>
+      {label}
+      <span className="num">
+        <input
+          id={id} type="number" min="0" step="any" inputMode="decimal"
+          value={value} onChange={(e) => onChange(e.target.value)}
+        />
+        <i>{suffix}</i>
+      </span>
+    </label>
+  );
+}
+
+function Estimator() {
+  const [job, setJob] = useState("concrete");
+  const [length, setLength] = useState("20");
+  const [width, setWidth] = useState("15");
+  const [thickness, setThickness] = useState("5");
+  const [height, setHeight] = useState("10");
+  const [wall, setWall] = useState(9);
+  const [grade, setGrade] = useState("M20");
+
+
+  const size = (value) => Math.max(0, Number(value) || 0);
+  let rows;
+  if (job === "concrete") {
+    const need = concreteFor(size(length), size(width), size(thickness), grade);
+    rows = [
+      ["Cement", need.cement, "bags"],
+      ["M-Sand", need.sand, "cft"],
+      ["Blue metal", need.metal, "cft"],
+    ];
+  } else {
+    const need = wallFor(size(length), size(height), wall);
+    rows = [
+      ["Bricks", need.bricks, "nos"],
+      ["Cement", need.cement, "bags"],
+      ["M-Sand", need.sand, "cft"],
+    ];
+  }
+  const summary = rows.map(([label, amount, unit]) => `${label}: ${amount} ${unit}`).join(", ");
+
+  return (
+    <section className="section estimator" id="estimator">
+      <div className="wrap">
+        <div className="est-form">
+          <h2>How much do you need?</h2>
+          <p>Enter your slab or wall size for a working quantity.</p>
+
+          <div className="chips" role="group" aria-label="Type of work">
+            <button type="button" aria-pressed={job === "concrete"} onClick={() => setJob("concrete")}>Concrete slab</button>
+            <button type="button" aria-pressed={job === "wall"} onClick={() => setJob("wall")}>Brick wall</button>
           </div>
 
-          <div className="owner-experience">
-            <strong>{COMPANY.experienceYears}+</strong>
-            <span>YEARS OF<br />EXPERIENCE</span>
+          <div className="est-fields">
+            <NumberField id="est-length" label="Length" suffix="ft" value={length} onChange={setLength} />
+            {job === "concrete" ? (
+              <>
+                <NumberField id="est-width" label="Width" suffix="ft" value={width} onChange={setWidth} />
+                <NumberField id="est-thick" label="Thickness" suffix="in" value={thickness} onChange={setThickness} />
+                <label htmlFor="est-grade">
+                  Concrete grade
+                  <select id="est-grade" value={grade} onChange={(e) => setGrade(e.target.value)}>
+                    {Object.entries(MIXES).map(([name, mix]) => (
+                      <option key={name} value={name}>{name} ({mix.join(" : ")})</option>
+                    ))}
+                  </select>
+                </label>
+              </>
+            ) : (
+              <>
+                <NumberField id="est-height" label="Height" suffix="ft" value={height} onChange={setHeight} />
+                <label htmlFor="est-wall">
+                  Wall thickness
+                  <select id="est-wall" value={wall} onChange={(e) => setWall(Number(e.target.value))}>
+                    <option value={9}>9 inch</option>
+                    <option value={4.5}>4.5 inch</option>
+                  </select>
+                </label>
+              </>
+            )}
           </div>
+        </div>
 
-          <div className="owner-float owner-float-top">
-            <HardHat size={16} /> Trusted Supplier
-          </div>
-          <div className="owner-float owner-float-bottom">
-            <Handshake size={16} /> Customer First
-          </div>
-        </Reveal>
-
-        <Reveal className="owner-content" delay={150}>
-          <span className="tag">MEET THE OWNER</span>
-          <h2>
-            Built on Trust.
-            <br />
-            <em>Led by Experience.</em>
-          </h2>
-
-          <h3>{COMPANY.owner}</h3>
-          <p className="owner-position">{COMPANY.ownerRole}</p>
-
-          <div className="owner-divider" />
-
+        <div className="est-result">
+          <dl aria-live="polite">
+            {rows.map(([label, amount, unit]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{amount.toLocaleString("en-IN")} <small>{unit}</small></dd>
+              </div>
+            ))}
+          </dl>
+          <a className="btn btn-dark" href={askAbout(`these quantities: ${summary}`)} target="_blank" rel="noreferrer">
+            <MessageCircle size={17} /> Ask about these quantities
+          </a>
           <p>
-            At {COMPANY.name}, our journey is built on trust, commitment
-            and quality service. With {COMPANY.experienceYears} years of
-            business experience, we focus on supplying River Sand, M-Sand
-            and Blue Metal for construction requirements.
+            {job === "concrete"
+              ? "Nominal mix, 50 kg bags. Steel is not included. "
+              : "Assumes 230 × 110 × 75 mm bricks, 1:6 mortar and 5% breakage. Doors and windows are not deducted. "}
+            This is a guide only. Confirm quantities with your engineer.
           </p>
-
-          <p>
-            Our goal is to build long-term relationships with customers
-            through dependable materials and professional service.
-          </p>
-
-          <div className="owner-points">
-            <span><CheckCircle size={16} /> Quality Materials</span>
-            <span><CheckCircle size={16} /> Trusted Service</span>
-            <span><CheckCircle size={16} /> Customer Commitment</span>
-          </div>
-
-          <div className="owner-signature">
-            <span>Thank you for trusting us.</span>
-            <strong>KUMARAN HARDWARES</strong>
-          </div>
-        </Reveal>
+        </div>
       </div>
     </section>
   );
 }
 
 /* =========================================================
-   STATISTICS
+   ORDERING AND DELIVERY
 ========================================================= */
 
-function Stats() {
-  const stats = [
-    [COMPANY.experienceYears + "+", "Years of Experience"],
-    [PRODUCTS.length, "Core Materials"],
-    [CLIENTS.length, "Customer Stories"],
-    [existingConnections.length, "Business Connections"],
-  ];
+const STEPS = [
+  ["Tell us what you need", "Call, message or fill in the form with the material and the site location."],
+  ["We confirm and quote", "We check the right grade or size for the work, availability and price for your location."],
+  ["Loaded and delivered", "Your material is loaded, transported and unloaded at your site."],
+];
 
+function Delivery() {
   return (
-    <section className="stats">
-      <div className="container stats-grid">
-        {stats.map(([value, label]) => (
-          <Reveal key={label} className="stat-item">
-            <strong>{value}</strong>
-            <span>{label}</span>
-          </Reveal>
+    <section className="section" id="delivery">
+      <div className="wrap delivery">
+        <div>
+          <h2>From our yard to your site</h2>
+          <ol>
+            {STEPS.map(([title, text]) => (
+              <li key={title}>
+                <h3>{title}</h3>
+                <p>{text}</p>
+              </li>
+            ))}
+          </ol>
+          <a className="btn btn-dark" href={telLink(COMPANY.phone)}>
+            <Phone size={17} /> Call {COMPANY.phone}
+          </a>
+        </div>
+        {DELIVERY_VIDEOS.map(({ src, caption }) => (
+          <figure key={src}>
+            <video controls playsInline preload="metadata" aria-label={caption} src={`${src}#t=2`} />
+            <figcaption>{caption}</figcaption>
+          </figure>
         ))}
       </div>
     </section>
@@ -513,687 +826,86 @@ function Stats() {
 }
 
 /* =========================================================
-   PRODUCT MODAL
+   CLIENTS, ABOUT
 ========================================================= */
 
-function ProductModal({ product, onClose, onEnquire }) {
-  const closeRef = useRef(null);
-
-  useEffect(() => {
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    closeRef.current?.focus();
-
-    const onKey = (event) => {
-      if (event.key === "Escape") onClose();
-    };
-
-    window.addEventListener("keydown", onKey);
-
-    return () => {
-      document.body.style.overflow = previous;
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [onClose]);
-
-  const whatsapp = waLink(
-    `Hello ${COMPANY.name}, I would like to enquire about ${product.name}.`
-  );
-
+function Clients() {
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div
-        className="product-modal product-detail-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-label={`${product.name} details`}
-        onClick={(event) => event.stopPropagation()}
-      >
-        <button
-          ref={closeRef}
-          className="modal-close"
-          type="button"
-          onClick={onClose}
-          aria-label="Close product details"
-        >
-          <X />
-        </button>
-
-        {/* PRODUCT IMAGE */}
-        <div className="modal-image product-detail-image">
-          <Img src={product.image} alt={product.name} />
-          <span className="product-image-label">
-            {product.tag}
-          </span>
+    <section className="section" id="clients">
+      <div className="wrap">
+        <div className="head-row">
+          <h2>Builders we supply</h2>
+          <p>Client and connection details are shared by {COMPANY.name}.</p>
         </div>
 
-        {/* PRODUCT INFORMATION */}
-        <div className="modal-content product-detail-content">
-          <span className="tag">KUMARAN HARDWARES PRODUCTS</span>
-
-          <h2>{product.name}</h2>
-
-          <p className="product-detail-description">
-            {product.details}
-          </p>
-
-          {/* HIGHLIGHTS */}
-          <div className="product-detail-block">
-            <h4>
-              <ShieldCheck size={19} />
-              Product Highlights
-            </h4>
-
-            <div className="product-highlight-grid">
-              {(product.highlights || []).map((item) => (
-                <div className="product-highlight" key={item}>
-                  <CheckCircle size={17} />
-                  <span>{item}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* APPLICATIONS */}
-          <div className="product-detail-block">
-            <h4>
-              <HardHat size={19} />
-              Common Applications
-            </h4>
-
-            <ul className="checks product-application-list">
-              {product.uses.map((use) => (
-                <li key={use}>
-                  <CheckCircle size={17} />
-                  {use}
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* PRODUCT INFORMATION */}
-          <div className="product-detail-block">
-            <h4>
-              <Package size={19} />
-              Product Information
-            </h4>
-
-            <div className="product-info-grid">
-              <div>
-                <span>Material Type</span>
-                <strong>{product.productType}</strong>
-              </div>
-
-              <div>
-                <span>Sizes / Grades</span>
-                <strong>{product.grades}</strong>
-              </div>
-
-              <div>
-                <span>Availability</span>
-                <strong>{product.availability}</strong>
-              </div>
-
-              <div>
-                <span>Pricing</span>
-                <strong>{product.pricing}</strong>
-              </div>
-            </div>
-          </div>
-
-          {/* CUSTOMER GUIDANCE */}
-          <div className="product-selection-note">
-            <h4>Need help choosing?</h4>
-            <p>{product.selectionNote}</p>
-          </div>
-
-          <p className="note">
-            Final material suitability, sizes, grades, availability
-            and pricing are confirmed directly on enquiry.
-          </p>
-
-          {/* ENQUIRY BUTTONS */}
-          <div className="modal-actions">
-            <button
-              type="button"
-              className="btn btn-accent"
-              onClick={() => {
-                onClose();
-                onEnquire(product.name);
-              }}
-            >
-              Enquire About {product.name}
-              <ArrowRight size={16} />
-            </button>
-
-            {whatsapp && (
-              <a
-                className="btn btn-whatsapp"
-                href={whatsapp}
-                target="_blank"
-                rel="noreferrer"
-              >
-                <MessageCircle size={16} />
-                WhatsApp
-              </a>
-            )}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/* =========================================================
-   PRODUCTS
-========================================================= */
-
-function ProductCard({ product, index, onView, onEnquire }) {
-  const whatsapp = waLink(
-    `Hello ${COMPANY.name}, I would like to enquire about ${product.name}.`
-  );
-
-  return (
-    <Reveal delay={index * 80}>
-      <article className="product-card">
-        <button
-          type="button"
-          className="product-image"
-          onClick={() => onView(product)}
-          aria-label={`View ${product.name}`}
-        >
-          <Img src={product.image} alt={product.name} />
-          <span className="product-number">
-            {String(index + 1).padStart(2, "0")}
-          </span>
-          <span className="image-overlay">VIEW MATERIAL</span>
-        </button>
-
-        <div className="product-body">
-          <span className="tag">{product.tag}</span>
-          <h3>{product.name}</h3>
-          <p>{product.short}</p>
-
-          <div className="product-actions">
-            <button
-              type="button"
-              className="btn btn-primary btn-small"
-              onClick={() => onView(product)}
-            >
-              View Details
-            </button>
-
-            <button
-              type="button"
-              className="btn btn-outline btn-small"
-              onClick={() => onEnquire(product.name)}
-            >
-              Enquire
-            </button>
-
-            {whatsapp && (
-              <a className="icon-btn" href={whatsapp} target="_blank" rel="noreferrer" aria-label={`WhatsApp about ${product.name}`}>
-                <MessageCircle size={18} />
-              </a>
-            )}
-          </div>
-        </div>
-      </article>
-    </Reveal>
-  );
-}
-
-function Products({ onEnquire }) {
-  const [selected, setSelected] = useState(null);
-  const close = useCallback(() => setSelected(null), []);
-
-  return (
-    <section className="section" id="products">
-      <div className="container">
-        <SectionHead
-          tag="OUR PRODUCTS"
-          title="Materials for"
-          em="strong foundations."
-          text="Explore our three main construction materials. Contact us to discuss your requirements."
-        />
-
-        <div className="product-grid">
-          {PRODUCTS.map((product, index) => (
-            <ProductCard
-              key={product.slug}
-              product={product}
-              index={index}
-              onView={setSelected}
-              onEnquire={onEnquire}
-            />
+        <div className="clients">
+          {CLIENTS.map((client) => (
+            <article key={client.name}>
+              <img src={client.logo} alt="" loading="lazy" />
+              <h3>{client.name}</h3>
+              <dl>
+                {client.location && <div><dt>Based in</dt><dd>{client.location}</dd></div>}
+                <div><dt>Supplied</dt><dd>{client.materials.join(", ")}</dd></div>
+                <div><dt>Connections</dt><dd>{client.connections.join(", ")}</dd></div>
+              </dl>
+              {client.website && (
+                <a className="link" href={client.website} target="_blank" rel="noreferrer">
+                  Visit website <ArrowUpRight size={16} />
+                </a>
+              )}
+            </article>
           ))}
         </div>
-      </div>
 
-      {selected && (
-        <ProductModal
-          product={selected}
-          onClose={close}
-          onEnquire={onEnquire}
-        />
-      )}
-    </section>
-  );
-}
-
-/* =========================================================
-   WHY CHOOSE US
-========================================================= */
-
-const STRENGTHS = [
-  [ShieldCheck, "Quality-Focused Supply", "Materials selected with care for your project."],
-  [Users, "Customer-First Approach", "Your requirements matter to us."],
-  [Truck, "Supply Support", "Support with planning your material requirements."],
-  [Handshake, "Business Relationships", "Building trust with customers and contractors."],
-  [MessagesSquare, "Clear Communication", "Straightforward answers to every enquiry."],
-];
-
-function WhyUs() {
-  return (
-    <section className="section section-dark" id="why-us">
-      <div className="container">
-        <SectionHead
-          light
-          tag="WHY KUMARAN HARDWARES"
-          title="Built on"
-          em="trust."
-          text="A customer-focused approach to construction material supply."
-        />
-
-        <div className="strength-grid">
-          {STRENGTHS.map(([Icon, title, description], index) => (
-            <Reveal key={title} delay={index * 70} className="strength-card">
-              <Icon size={30} />
-              <h3>{title}</h3>
-              <p>{description}</p>
-            </Reveal>
-          ))}
+        <div className="award">
+          <img src={AWARD.image} alt={`${AWARD.title} plaque presented to ${COMPANY.name} by ${AWARD.from}`} loading="lazy" />
+          <div>
+            <h3>{AWARD.title}</h3>
+            <p>Presented to {COMPANY.name} by {AWARD.from}, one of our construction clients, on {AWARD.date}.</p>
+          </div>
         </div>
       </div>
     </section>
   );
 }
-
-/* =========================================================
-   ABOUT
-========================================================= */
 
 function About() {
   return (
-    <section className="section about-section owner-section" id="about">
-      <div className="container owner-grid">
-
-        {/* OWNER PHOTO */}
-        <Reveal className="owner-photo-column">
-          <div className="owner-photo-glow" />
-
-          <div className="owner-photo-frame">
-            <Img
-              src={COMPANY.ownerPhoto}
-              alt="Thangarajan Natarajan, Founder and Business Owner"
-              className="owner-photo"
-            />
-          </div>
-
-          <div className="owner-experience">
-            <strong>15+</strong>
-            <span>YEARS OF<br />EXPERIENCE</span>
-          </div>
-
-          <div className="owner-float owner-float-top">
-            <HardHat size={16} /> Trusted Supplier
-          </div>
-
-          <div className="owner-float owner-float-bottom">
-            <Handshake size={16} /> Customer First
-          </div>
-        </Reveal>
-
-        {/* OWNER INFORMATION */}
-        <Reveal className="owner-content" delay={150}>
-          <span className="tag">ABOUT US · MEET THE OWNER</span>
-
-          <h2>
-            Built on Trust.
-            <br />
-            <em>Led by Experience.</em>
-          </h2>
-
-          <h3>Thangarajan Natarajan</h3>
-          <p className="owner-position">
-            Founder &amp; Business Owner
-          </p>
-
-          <div className="owner-divider" />
-
+    <section className="section" id="about">
+      <div className="wrap about">
+        <img
+          src="/images/officekh.png"
+          alt={`${COMPANY.owner} at the ${COMPANY.name} office`}
+          width="1448" height="1086" loading="lazy"
+        />
+        <div>
+          <h2>Built on trust, led by experience</h2>
           <p>
-            At Kumaran Hardwares, our journey is built on trust,
-            commitment and quality service. With 15 years of
-            business experience, we focus on supplying River Sand,
-            M-Sand and Blue Metal for construction requirements.
+            {COMPANY.name} is built on trust, commitment and quality service. With{" "}
+            {COMPANY.experienceYears} years of business experience, we supply river sand, M-Sand and
+            blue metal, along with bricks, steel and cement.
           </p>
-
           <p>
-            Our goal is to build long-term relationships with
-            customers through dependable materials and
-            professional service.
+            Our goal is long-term relationships with customers, through dependable materials,
+            straight answers and professional service.
           </p>
+          <p className="owner">
+            <strong>{COMPANY.owner}</strong>
+            {COMPANY.ownerRole}
+          </p>
+        </div>
+      </div>
 
-          <div className="owner-points">
-            <span><CheckCircle size={16} /> Quality Materials</span>
-            <span><CheckCircle size={16} /> Trusted Service</span>
-            <span><CheckCircle size={16} /> Customer Commitment</span>
-          </div>
-
-          <div className="owner-signature">
-            <span>Thank you for trusting us.</span>
-            <strong>KUMARAN HARDWARES</strong>
-          </div>
-        </Reveal>
-
+      <div className="wrap network">
+        <h3>Our network across the construction trade</h3>
+        <ul>
+          {NETWORK.map(({ name, icon }) => {
+            const Icon = NETWORK_ICONS[icon];
+            return <li key={name}><Icon size={20} /> {name}</li>;
+          })}
+        </ul>
       </div>
     </section>
-  );
-}
-
-/* =========================================================
-   SUCCESS STORIES
-========================================================= */
-
-function SuccessStories() {
-  return (
-    <section className="section" id="success">
-      <div className="container">
-        <SectionHead
-          tag="CUSTOMER SUCCESS STORIES"
-          title="Built through"
-          em="relationships."
-          text="Three customer stories shared by the business."
-        />
-
-        <div className="story-grid">
-          {CLIENTS.map((client, index) => (
-            <Reveal key={client.name} delay={index * 90} className="story-card">
-              <div className="story-image">
-                <Img src={client.image} alt={`${client.name} project`} />
-                <span>{String(index + 1).padStart(2, "0")}</span>
-              </div>
-
-              <div className="story-content">
-                <span className="tag">CUSTOMER STORY</span>
-                <h3>{client.name}</h3>
-
-                {client.location && (
-                  <p className="story-location">
-                    <MapPin size={14} /> {client.location}
-                  </p>
-                )}
-
-                {client.website && (
-                  <a className="text-link" href={client.website} target="_blank" rel="noreferrer">
-                    Visit website <ExternalLink size={14} />
-                  </a>
-                )}
-
-                <h4>Materials supplied</h4>
-                <div className="chips">
-                  {client.materials.map((material) => (
-                    <span key={material}>{material}</span>
-                  ))}
-                </div>
-
-                <h4>Business connections</h4>
-                <ul className="connection-list">
-                  {client.connections.map((connection) => (
-                    <li key={connection}>{connection}</li>
-                  ))}
-                </ul>
-              </div>
-            </Reveal>
-          ))}
-        </div>
-
-        <p className="disclaimer">
-          Customer names and material details are presented as supplied by
-          the business. These are not independent testimonials.
-        </p>
-      </div>
-    </section>
-  );
-}
-
-/* =========================================================
-   EXISTING AND TARGET CONNECTIONS
-========================================================= */
-
-function Connections() {
-  return (
-    <section className="section section-soft" id="connections">
-      <div className="container">
-        <SectionHead
-          tag="EXISTING BUSINESS CONNECTIONS"
-          title="Our professional"
-          em="network."
-          text="Business connections shared by Kumaran Hardwares."
-        />
-
-        <div className="connection-grid">
-          {existingConnections.map((name, index) => (
-            <Reveal key={name} delay={(index % 5) * 50} className="connection-card">
-              <span>{String(index + 1).padStart(2, "0")}</span>
-              <Handshake size={22} />
-              <h3>{name}</h3>
-              <small>Existing connection</small>
-            </Reveal>
-          ))}
-        </div>
-
-        <div className="target-section">
-          <SectionHead
-            tag="FUTURE NETWORK"
-            title="Connections we'd like"
-            em="to build."
-            text="Potential business connections. These are not confirmed partnerships."
-          />
-
-          <div className="target-grid">
-            {targetConnections.map((name, index) => (
-              <Reveal key={name} delay={(index % 4) * 50} className="target-card">
-                <span>{String(index + 1).padStart(2, "0")}</span>
-                <Building2 size={20} />
-                <strong>{name}</strong>
-              </Reveal>
-            ))}
-          </div>
-        </div>
-
-        <div className="network-section">
-          <SectionHead
-            tag="CONSTRUCTION INDUSTRY"
-            title="A connected"
-            em="industry."
-            text="Professional categories across different stages of construction."
-          />
-
-          <div className="network-grid">
-            {NETWORK.map((item, index) => {
-              const Icon = NETWORK_ICONS[item.icon] || Building2;
-
-              return (
-                <Reveal key={item.name} delay={(index % 5) * 50} className="network-card">
-                  <Icon size={28} />
-                  <h3>{item.name}</h3>
-                  <p>{item.text}</p>
-                </Reveal>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/* =========================================================
-   GALLERY
-========================================================= */
-
-function Gallery() {
-  const [selected, setSelected] = useState(null);
-  const close = useCallback(() => setSelected(null), []);
-
-  useEffect(() => {
-    if (selected === null) return;
-
-    const onKey = (event) => {
-      if (event.key === "Escape") close();
-    };
-
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [selected, close]);
-
-  return (
-    <section className="section" id="gallery">
-      <div className="container">
-        <SectionHead
-          tag="OUR GALLERY"
-          title="Materials in"
-          em="action."
-          text="Explore construction materials and business photographs."
-        />
-
-        <div className="gallery-grid">
-          {GALLERY.map((item, index) => (
-            <Reveal key={item.src || index} delay={(index % 4) * 60}>
-              <button
-                type="button"
-                className="gallery-item"
-                onClick={() => setSelected(index)}
-                aria-label={`View ${item.caption}`}
-              >
-                <Img src={item.src} alt={item.caption} />
-                <span>{item.caption}</span>
-                <i><ArrowRight size={18} /></i>
-              </button>
-            </Reveal>
-          ))}
-        </div>
-      </div>
-
-      {selected !== null && (
-        <div className="modal-overlay" onClick={close}>
-          <div className="gallery-modal" onClick={(event) => event.stopPropagation()}>
-            <button type="button" className="modal-close" onClick={close} aria-label="Close gallery">
-              <X />
-            </button>
-            <Img src={GALLERY[selected].src} alt={GALLERY[selected].caption} />
-            <p>{GALLERY[selected].caption}</p>
-          </div>
-        </div>
-      )}
-    </section>
-  );
-}
-/* =========================================================
-   ENQUIRY FORM
-========================================================= */
-
-function EnquiryForm({ initialMaterial = "" }) {
-  const [status, setStatus] = useState("");
-
-  const handleSubmit = (event) => {
-    event.preventDefault();
-
-    const form = Object.fromEntries(new FormData(event.currentTarget));
-
-    const message = [
-      `New Enquiry - ${COMPANY.name}`,
-      `Name: ${form.name}`,
-      `Phone: ${form.phone}`,
-      `Email: ${form.email || "-"}`,
-      `Material: ${form.material}`,
-      `Quantity: ${form.quantity || "-"}`,
-      `Location: ${form.location || "-"}`,
-      `Requirements: ${form.details}`,
-    ].join("\n");
-
-    const whatsapp = waLink(message);
-
-    if (whatsapp) {
-      window.open(whatsapp, "_blank", "noopener,noreferrer");
-      setStatus("Opening WhatsApp with your enquiry...");
-    } else if (COMPANY.email) {
-      window.location.href =
-        `mailto:${COMPANY.email}?subject=${encodeURIComponent("Kumaran Hardwares Enquiry")}&body=${encodeURIComponent(message)}`;
-      setStatus("Opening your email application...");
-    } else {
-      setStatus(
-        "Online sending is not configured yet. Please add the verified WhatsApp number or email in src/data.js."
-      );
-    }
-  };
-
-  return (
-    <form className="enquiry-form" onSubmit={handleSubmit}>
-      <h3>Send an Enquiry</h3>
-      <p>Share your construction material requirements with us.</p>
-
-      <label>
-        Your Name
-        <input name="name" required placeholder="Enter your name" autoComplete="name" />
-      </label>
-
-      <div className="form-row">
-        <label>
-          Phone Number
-          <input name="phone" type="tel" required placeholder="Phone number" autoComplete="tel" />
-        </label>
-        <label>
-          Email
-          <input name="email" type="email" placeholder="Optional" autoComplete="email" />
-        </label>
-      </div>
-
-      <div className="form-row">
-        <label>
-          Material
-          <select name="material" defaultValue={initialMaterial} required>
-            <option value="" disabled>Select material</option>
-            {PRODUCTS.map((product) => (
-              <option key={product.slug} value={product.name}>{product.name}</option>
-            ))}
-            <option value="Multiple materials">Multiple materials</option>
-          </select>
-        </label>
-
-        <label>
-          Quantity
-          <input name="quantity" placeholder="Example: 1 load" />
-        </label>
-      </div>
-
-      <label>
-        Delivery Location
-        <input name="location" placeholder="Your project location" />
-      </label>
-
-      <label>
-        Your Requirements
-        <textarea name="details" required rows="4" placeholder="Tell us about your requirements..." />
-      </label>
-
-      <button className="btn btn-accent btn-block" type="submit">
-        Submit Enquiry <Send size={16} />
-      </button>
-
-      {status && <p className="form-status" role="status">{status}</p>}
-    </form>
   );
 }
 
@@ -1201,306 +913,199 @@ function EnquiryForm({ initialMaterial = "" }) {
    CONTACT
 ========================================================= */
 
+function EnquiryForm() {
+  const [status, setStatus] = useState("");
 
-function ContactRow({ icon: Icon, label, value, href }) {
+  const handleSubmit = (event) => {
+    event.preventDefault();
+    const form = Object.fromEntries(new FormData(event.currentTarget));
+    const message = [
+      `New enquiry for ${COMPANY.name}`,
+      `Name: ${form.name}`,
+      `Phone: ${form.phone}`,
+      form.location && `Site: ${form.location}`,
+      `Material: ${form.material}`,
+      form.details && `Notes: ${form.details}`,
+    ].filter(Boolean).join("\n");
+
+    if (event.nativeEvent.submitter?.value === "email") {
+      window.location.href = `mailto:${COMPANY.email}?subject=${encodeURIComponent("Material enquiry")}&body=${encodeURIComponent(message)}`;
+      setStatus("Your email app should open with the enquiry filled in. Press send there to finish.");
+    } else {
+      window.open(waLink(message), "_blank", "noopener,noreferrer");
+      setStatus("WhatsApp should open with your enquiry filled in. Press send there to finish.");
+    }
+  };
+
   return (
-    <div className="contact-row">
-      <Icon size={20} />
-      <div>
-        <span>{label}</span>
-        {href && value ? (
-          <a
-            href={href}
-            target={href.startsWith("http") ? "_blank" : undefined}
-            rel="noreferrer"
-            className="contact-value"
-          >
-            {value}
-          </a>
-        ) : (
-          <strong className="contact-value">
-            {value || "To be added"}
-          </strong>
-        )}
+    <form className="form" onSubmit={handleSubmit}>
+      <h3>Ask for a quote</h3>
+
+      <label>
+        Material
+        <select id="f-material" name="material" defaultValue="" required>
+          <option value="" disabled>Choose a material</option>
+          {CATEGORIES.map((c) => (
+            <optgroup key={c.id} label={c.name}>
+              {inCategory(c.id).map((item) => <option key={item.slug}>{item.name}</option>)}
+            </optgroup>
+          ))}
+          <option>Several materials</option>
+        </select>
+      </label>
+
+      <div className="two">
+        <label>Your name<input id="f-name" name="name" required autoComplete="name" /></label>
+        <label>Phone<input id="f-phone" name="phone" type="tel" required autoComplete="tel" /></label>
       </div>
-    </div>
+      <label>Site location<input id="f-location" name="location" placeholder="Area or address" /></label>
+      <label>
+        Notes
+        <textarea id="f-details" name="details" rows="3" placeholder="Quantity, grade, when you need it" />
+      </label>
+
+      <div className="form-foot">
+        <button type="submit" className="btn btn-orange" value="whatsapp">
+          <MessageCircle size={18} /> Send on WhatsApp
+        </button>
+        <button type="submit" className="btn" value="email">
+          <Mail size={17} /> Send by email
+        </button>
+      </div>
+      <p role="status">{status}</p>
+    </form>
   );
 }
 
-function LinkedinIcon({ size = 20 }) {
+function Contact() {
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="currentColor"
-      aria-hidden="true"
-    >
-      <path d="M19 3A2 2 0 0 1 21 5V19A2 2 0 0 1 19 21H5A2 2 0 0 1 3 19V5A2 2 0 0 1 5 3H19ZM8.34 17.5V10H5.85V17.5H8.34ZM7.1 8.98A1.45 1.45 0 1 0 7.1 6.08A1.45 1.45 0 0 0 7.1 8.98ZM18.15 17.5V13.4C18.15 11.2 16.98 10 15.23 10C14.03 10 13.5 10.66 13.2 11.13V10H10.71C10.74 10.8 10.71 17.5 10.71 17.5H13.2V13.31C13.2 13.09 13.22 12.87 13.28 12.72C13.45 12.29 13.83 11.85 14.48 11.85C15.33 11.85 15.66 12.5 15.66 13.46V17.5H18.15Z" />
-    </svg>
-  );
-}
-function Contact({ enquiryMaterial }) {
-  const whatsapp = waLink(
-    `Hello ${COMPANY.name}, I would like to enquire about building materials.`
-  );
-
-  const call = telLink();
-
-  const mapSrc = COMPANY.mapsQuery
-    ? `https://www.google.com/maps?q=${encodeURIComponent(COMPANY.mapsQuery)}&output=embed`
-    : null;
-
-  const addressLink = COMPANY.address
-    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(COMPANY.address)}`
-    : null;
-
-  return (
-    <section className="section section-soft contact-section" id="contact">
-      <div className="container">
-        <SectionHead
-          tag="CONTACT US"
-          title="Let's discuss your"
-          em="requirement."
-          text="Contact us to enquire about River Sand, M-Sand and Blue Metal."
-        />
-
-        <div className="contact-grid">
-          <Reveal className="contact-info">
-
-            <div className="contact-owner">
-              <Users size={20} />
-              <span>Business Owner: {COMPANY.owner}</span>
-            </div>
-
-            <ContactRow
-              icon={MapPin}
-              label="Location"
-              value={COMPANY.city}
-            />
-
-            <ContactRow
-              icon={Building2}
-              label="Shop / Office Address"
-              value={COMPANY.address}
-              href={addressLink}
-            />
-
-            <ContactRow
-              icon={Phone}
-              label="Phone"
-              value={COMPANY.phone || "To be added"}
-              href={call}
-            />
-
-            <ContactRow
-              icon={MessageCircle}
-              label="WhatsApp"
-              value={COMPANY.whatsapp ? `+${COMPANY.whatsapp}` : "To be added"}
-              href={whatsapp}
-            />
-
-            <ContactRow
-              icon={Mail}
-              label="Email"
-              value={COMPANY.email || "To be added"}
-              href={COMPANY.email ? `mailto:${COMPANY.email}` : null}
-            />
-            <ContactRow
-              icon={Clock}
-              label="Working Hours"
-              value={COMPANY.hours}
-            />
-
-            {(call || whatsapp) && (
-              <div className="contact-actions">
-                {call && (
-                  <a className="btn btn-primary" href={call}>
-                    <Phone size={16} /> Call Now
-                  </a>
-                )}
-
-                {whatsapp && (
-                  <a
-                    className="btn btn-whatsapp"
-                    href={whatsapp}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    <MessageCircle size={16} /> WhatsApp
-                  </a>
-                )}
-              </div>
-            )}
-
-          </Reveal>
-
-          <Reveal delay={120}>
-            <EnquiryForm
-              key={enquiryMaterial}
-              initialMaterial={enquiryMaterial}
-            />
-          </Reveal>
+    <section className="section" id="contact">
+      <div className="wrap contact">
+        <div>
+          <h2>Tell us what you’re building</h2>
+          <ul className="reach">
+            <li>
+              <Phone size={20} />
+              <span>
+                <a href={telLink(COMPANY.phone)}>{COMPANY.phone}</a>
+                <a href={telLink(COMPANY.phone2)}>{COMPANY.phone2}</a>
+              </span>
+            </li>
+            <li><Mail size={20} /><a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a></li>
+            <li><Clock size={20} /><span>{COMPANY.hours}</span></li>
+            <li>
+              <MapPin size={20} />
+              <a href={MAP_LINK} target="_blank" rel="noreferrer">{COMPANY.address}</a>
+            </li>
+          </ul>
+          <iframe
+            title={`Map showing ${COMPANY.name}`}
+            src={`https://www.google.com/maps?q=${encodeURIComponent(COMPANY.address)}&output=embed`}
+            loading="lazy"
+            referrerPolicy="no-referrer-when-downgrade"
+          />
         </div>
-
-        {mapSrc && (
-          <div className="map-frame">
-            <iframe
-              title={`${COMPANY.name} location`}
-              src={mapSrc}
-              loading="lazy"
-              referrerPolicy="no-referrer-when-downgrade"
-            />
-          </div>
-        )}
+        <EnquiryForm />
       </div>
     </section>
   );
 }
 
-/* =========================================================
-   FOOTER
-========================================================= */
+/* Hidden at the very top, where it would cover the hero panels. */
+function WhatsAppButton() {
+  const [shown, setShown] = useState(false);
 
-function Footer() {
-  const whatsapp = waLink(`Hello ${COMPANY.name}, I would like to enquire.`);
-
-  const mapLink = COMPANY.address
-    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(COMPANY.address)}`
-    : null;
+  useEffect(() => {
+    const update = () => setShown(window.scrollY > 240);
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, []);
 
   return (
+    <a
+      className={`wa-float ${shown ? "" : "is-hidden"}`}
+      href={waLink(HELLO)} target="_blank" rel="noreferrer" aria-label="Chat on WhatsApp"
+    >
+      <MessageCircle size={26} />
+    </a>
+  );
+}
+
+function Footer() {
+  return (
     <footer className="footer">
-      <div className="container footer-grid">
-
-        <div className="footer-brand">
-          <a className="brand" href="#home">
-            <img
-              src="/images/kumaran_logo_K_-removebg-preview.png"
-              alt="Kumaran Logo"
-              className="brand-mark footer-logo"
-            />
-            <span className="brand-name">
-              <strong>KUMARAN</strong>
-              <small>HARDWARES</small>
-            </span>
-          </a>
-
-          <p>
-            {COMPANY.tagline}. Serving construction material requirements
-            with {COMPANY.experienceYears} years of business experience.
-          </p>
-        </div>
-
-        <div>
-          <h4>Quick Links</h4>
-          {NAV.map(([label, href]) => (
-            <a key={href} href={href}>{label}</a>
-          ))}
-        </div>
-
-        <div>
-          <h4>Our Products</h4>
-          {PRODUCTS.map((product) => (
-            <a key={product.slug} href="#products">
-              {product.name}
-            </a>
-          ))}
-        </div>
-
-        <div>
-          <h4>Contact Information</h4>
-          <p>{COMPANY.owner}</p>
-          <p>{COMPANY.phone || "Phone number to be added"}</p>
-          <p>{COMPANY.email || "Email to be added"}</p>
-
-          {COMPANY.address && (
-            <p>
-              <a href={mapLink} target="_blank" rel="noreferrer">
-                {COMPANY.address}
-              </a>
-            </p>
-          )}
-
-          <p>
-            <strong>Working Hours:</strong>
-            <br />
-            {COMPANY.hours}
-          </p>
-
-          {whatsapp && (
-            <a
-              className="btn btn-accent btn-small"
-              href={whatsapp}
-              target="_blank"
-              rel="noreferrer"
-            >
-              <MessageCircle size={16} /> WhatsApp
-            </a>
-          )}
-        </div>
-
-      </div>
-
-      <div className="container footer-bottom">
-        <span>
-          © {new Date().getFullYear()} {COMPANY.name}. All rights reserved.
-        </span>
-        <span>Built for stronger foundations.</span>
+      <div className="wrap">
+        <Brand />
+        <nav aria-label="Footer">
+          {NAV.map(([label, href]) => <a key={href} href={href}>{label}</a>)}
+        </nav>
+        <p>© {new Date().getFullYear()} {COMPANY.name}, {COMPANY.city}</p>
       </div>
     </footer>
   );
 }
 
-
 /* =========================================================
-   MAIN APP — WEBSITE PAGE ORDER
+   APP
 ========================================================= */
 
 export default function App() {
-  const [enquiryMaterial, setEnquiryMaterial] = useState("");
+  const material = useOpenMaterial();
+  const [filters, setFilters] = useState(NO_FILTERS);
 
-  const handleEnquire = useCallback((material = "") => {
-    setEnquiryMaterial(material);
-
-    setTimeout(() => {
-      document.querySelector("#contact")?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-      });
-    }, 100);
-  }, []);
+  // A new search starts fresh, so an earlier category or use cannot hide matches.
+  const search = (query) => {
+    setFilters({ ...NO_FILTERS, query });
+    scrollToId("results");
+  };
 
   return (
     <>
+      <LogoFilter />
       <Header />
 
       <main>
-        {/* Homepage */}
-        <Hero />
-
-        {/* Business information */}
-        <Stats />
-        <About />
-
-        {/* Products and services */}
-        <Products onEnquire={handleEnquire} />
-
-        {/* Why choose us */}
-        <WhyUs />
-
-        {/* Customer and business network */}
-        <SuccessStories />
-        <Connections />
-
-        {/* Business photographs */}
+        <Hero
+          onCategory={(category) => {
+            setFilters({ ...NO_FILTERS, category });
+            scrollToId("materials");
+          }}
+          onOpenItem={material.open}
+          onSearch={search}
+        />
+        <Catalogue
+          filters={filters}
+          setFilters={setFilters}
+          onSearch={search}
+          onOpenItem={material.open}
+        />
+        <Estimator />
+        <Delivery />
+        <Clients />
         <Gallery />
-
-        {/* Contact and enquiry */}
-        <Contact enquiryMaterial={enquiryMaterial} />
+        <About />
+        <Contact />
       </main>
 
       <Footer />
+
+      <WhatsAppButton />
+
+      <nav className="mobile-bar" aria-label="Quick contact">
+        <a href={telLink(COMPANY.phone)}><Phone size={20} /> Call</a>
+        <a href={waLink(HELLO)} target="_blank" rel="noreferrer"><MessageCircle size={20} /> WhatsApp</a>
+        <a href="#contact"><Mail size={20} /> Enquire</a>
+      </nav>
+
+      {material.item && (
+        <MaterialDialog
+          key={material.item.slug}
+          item={material.item}
+          onClose={material.close}
+          onOpenItem={material.open}
+        />
+      )}
     </>
   );
 }
