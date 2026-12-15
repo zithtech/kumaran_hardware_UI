@@ -9,18 +9,25 @@ export const COMPANY = {
   tagline: "Building Materials Supplier & Construction Industry Network",
   owner: "Thangarajan Natarajan",
   ownerRole: "Founder & Business Owner",
-  ownerPhoto: "/owner%20kumaran.jpg", // file in /public (rename to owner.jpg later if you like)
+  ownerPhoto: "/owner%20kumaran.jpg",
   experienceYears: 15,
   city: "Valasaravakkam, Chennai",
 
-  // ---- Fill these in with verified company details ----
-address: "No. 94, 6th Street, Radha Avenue, West Kamakoti Nagar, Valasaravakkam, Chennai, Tamil Nadu – 600087",
-phone: "+91 99411 70688",
-whatsapp: "919941170688",
-email: "",
-hours: "Monday to Sunday, 8:00 AM to 9:00 PM",
-mapsQuery: "No. 94, 6th Street, Radha Avenue, West Kamakoti Nagar, Valasaravakkam, Chennai, Tamil Nadu 600087",
+  address: "No. 94, 6th Street, Radha Avenue, Valasaravakkam, Chennai, Tamil Nadu - 600087",
+
+  phone: "+91 99411 70688",
+  phone2: "+91 99441 78804",
+
+  whatsapp: "919941170688",
+  whatsapp2: "919944178804",
+
+  email: "tngold71@gmail.com",
+
+  hours: "Monday to Sunday, 8:00 AM to 9:00 PM",
+
+  mapsQuery: "No. 94, 6th Street, Radha Avenue, Valasaravakkam, Chennai, Tamil Nadu 600087",
 };
+
 
 export const PRODUCTS = [
   {
@@ -122,9 +129,104 @@ export const PRODUCTS = [
     grades: "Sizes and grades to be confirmed on enquiry",
     availability: "Confirm with our team",
     pricing: "Quotation on enquiry"
+  },
+
+  {
+    slug: "bricks",
+    name: "Bricks",
+    tag: "Building Bricks",
+    image: "/images/bricks.jpg",
+    short: "Building bricks for walls, masonry and construction work.",
+    details: "Building bricks used for suitable masonry and construction applications. Contact Kumaran Hardwares to discuss your requirements.",
+    uses: [
+      "Wall construction",
+      "Masonry work",
+      "Building construction"
+    ],
+    highlights: [
+      "Building material for masonry",
+      "Suitable for different construction applications",
+      "Requirements confirmed on enquiry"
+    ],
+    selectionNote: "Contact us to discuss the type and quantity of bricks required.",
+    productType: "Building bricks",
+    grades: "Types to be confirmed on enquiry",
+    availability: "Confirm with our team",
+    pricing: "Quotation on enquiry"
+  },
+
+  {
+    slug: "steel",
+    name: "Steel",
+    tag: "Construction & TMT Steel",
+    image: "/images/steel.jpg",
+    short: "Construction steel for reinforcement and structural applications.",
+    details: "Construction steel used in reinforcement and structural work. Contact our team to discuss the required type and specifications.",
+    uses: [
+      "Concrete reinforcement",
+      "Building structures",
+      "Construction projects"
+    ],
+    highlights: [
+      "Construction steel",
+      "Used in structural applications",
+      "Specifications confirmed on enquiry"
+    ],
+    selectionNote: "Tell us the required steel type, size and quantity.",
+    productType: "Construction steel",
+    grades: "To be confirmed on enquiry",
+    availability: "Confirm with our team",
+    pricing: "Quotation on enquiry"
+  },
+
+  {
+    slug: "cement",
+    name: "Cement",
+    tag: "Construction Cement",
+    image: "/images/cement1.jpg",
+    short: "Cement for concrete, masonry and general building applications.",
+    details: "Cement is used in concrete, mortar and other construction applications. Contact us to discuss your project requirements.",
+    uses: [
+      "Concrete preparation",
+      "Masonry work",
+      "Plastering applications"
+    ],
+    highlights: [
+      "Essential construction material",
+      "Used in different building applications",
+      "Brand and type confirmed on enquiry"
+    ],
+    selectionNote: "Ask us about cement brands, types and quantities.",
+    productType: "Construction cement",
+    grades: "To be confirmed on enquiry",
+    availability: "Confirm with our team",
+    pricing: "Quotation on enquiry"
+  },
+
+  {
+    slug: "filling-sand",
+    name: "Filling Sand",
+    tag: "Construction Filling Material",
+    image: "/images/filling%20sand.jpg",
+    short: "Sand for suitable land filling and site preparation work.",
+    details: "Filling sand is used for suitable site preparation and filling applications. Contact us to discuss your required quantity and project needs.",
+    uses: [
+      "Land filling",
+      "Site preparation",
+      "Leveling work"
+    ],
+    highlights: [
+      "Filling material for construction sites",
+      "Used in site preparation",
+      "Quantity confirmed on enquiry"
+    ],
+    selectionNote: "Tell us your site location and required quantity.",
+    productType: "Filling sand",
+    grades: "To be confirmed on enquiry",
+    availability: "Confirm with our team",
+    pricing: "Quotation on enquiry"
   }
 ];
-
 
 // Client success stories, exactly as supplied by the business.
 //  - materials:   materials supplied to this client
@@ -167,6 +269,107 @@ export const CLIENTS = [
   }
 ];
 
+
+// =========================================================
+// BRICK VARIETIES
+// =========================================================
+
+export const BRICK_VARIETIES = [
+  {
+    slug: "slb",
+    name: "SLB Bricks",
+    image: "/images/SLB%20bricks.jpeg",
+    description:
+      "SLB is one of the brick varieties available through Kumaran Hardwares. Contact our team to confirm its specifications and suitability for your project."
+  },
+  {
+    slug: "gak",
+    name: "GAK Bricks",
+    image: "/images/GAK%20bricks.jpeg",
+    description:
+      "GAK bricks are offered as part of our building materials range. Enquire with our team for product specifications and availability."
+  },
+  {
+    slug: "hari",
+    name: "HARI Bricks",
+    image: "/images/HARI%20bricks.jpeg",
+    description:
+      "Explore HARI bricks for your construction requirements. Contact Kumaran Hardwares to discuss dimensions, specifications and quantities."
+  },
+  {
+    slug: "vel",
+    name: "VEL Bricks",
+    image: "/images/VEL%20bricks.jpeg",
+    description:
+      "VEL is one of the brick varieties in our catalogue. Contact our team to confirm product details and suitability for your work."
+  },
+  {
+    slug: "vip",
+    name: "VIP Bricks",
+    image: "/images/VIP%20bricks.jpeg",
+    description:
+      "VIP bricks are available for enquiry through Kumaran Hardwares. Ask our team about specifications, availability and project requirements."
+  },
+  {
+    slug: "cbf",
+    name: "CBF Bricks",
+    image: "/images/CBF%20bricks.jpeg",
+    description:
+      "Discover the CBF brick variety in our building materials catalogue. Contact us for verified product information and supply details."
+  },
+  {
+    slug: "vsp",
+    name: "VSP Bricks",
+    image: "/images/VSP%20bricks.jpeg",
+    description:
+      "VSP bricks are included in our brick varieties catalogue. Enquire with our team for specifications, availability and quantity requirements."
+  }
+];
+
+// =========================================================
+// SAND VARIETIES
+// =========================================================
+
+export const SAND_VARIETIES = [
+  {
+    slug: "river-sand",
+    name: "Natural River Sand",
+    image: "/images/river%20sandkh.jpeg",
+    gallery: ["/images/river%20sandkh.jpeg"],
+    description:
+      "Naturally occurring sand for suitable building and construction applications. Confirm the required quality and suitability with our team."
+  },
+  {
+    slug: "m-sand",
+    name: "M-Sand",
+    image: "/images/m-sand.jpg",
+    gallery: ["/images/m-sand.jpg"],
+    description:
+      "Manufactured sand produced by processing crushed stone. The appropriate grade depends on the intended construction application."
+  },
+  {
+    slug: "f-sand",
+    name: "F-Sand",
+    image: null,
+    gallery: [],
+    description:
+      "Contact our team to confirm product specifications, intended applications and availability."
+  },
+  {
+    slug: "filling-sand",
+    name: "Filling Sand",
+    image: "/images/filling%20sandkh.jpeg",
+    gallery: [
+      "/images/filling%20sandkh.jpeg",
+      "/images/fiiling%20sandkh2.jpeg",
+      "/images/filling%20sandkh3.jpeg",
+      "/images/filling%20sandkh4.jpeg"
+    ],
+    description:
+      "Filling sand for suitable filling and site preparation requirements. Contact our team to confirm suitability and availability."
+  }
+];
+
 // icon names are mapped to lucide icons in App.jsx
 export const NETWORK = [
   { name: "Architects", icon: "Ruler", text: "Design professionals for planning your project." },
@@ -182,29 +385,77 @@ export const NETWORK = [
 ];
 
 // Add real photographs to /public/images and update captions here.
+
+// Add real photographs to /public/images and update captions here.
 export const GALLERY = [
   {
-    src: "/images/river-sand.jpg",
-    caption: "Natural River Sand"
+    src: "/images/river%20sandkh.jpeg",
+    caption: "Natural River Sand",
+    type: "image"
   },
   {
     src: "/images/m-sand.jpg",
-    caption: "Manufactured M-Sand"
+    caption: "Manufactured M-Sand",
+    type: "image"
   },
+  {
+  src: "/images/filling%20sandkh.jpeg",
+  caption: "Filling Sand",
+  type: "image"
+},
   {
     src: "/images/blue-metal.jpg",
-    caption: "Blue Metal Aggregates"
+    caption: "Blue Metal Aggregates",
+    type: "image"
   },
   {
-    src: "/images/material-stockyard.jpg",
-    caption: "Material Stockyard"
+    src: "/images/steelkh.jpeg",
+    caption: "Material Stockyard",
+    type: "image"
   },
   {
-    src: "/images/loading-delivery.jpg",
-    caption: "Loading and Delivery"
+    src: "/videos/loading%20%26%20delivery%201.mp4",
+    caption: "Loading and Delivery",
+    type: "video"
   },
   {
     src: "/images/construction-site.jpg",
-    caption: "Construction Site"
+    caption: "Construction Site",
+    type: "image"
+  },
+  {
+    src: "/images/SLB%20bricks.jpeg",
+    caption: "SLB Bricks",
+    type: "image"
+  },
+  {
+    src: "/images/GAK%20bricks.jpeg",
+    caption: "GAK Bricks",
+    type: "image"
+  },
+  {
+    src: "/images/HARI%20bricks.jpeg",
+    caption: "HARI Bricks",
+    type: "image"
+  },
+  {
+    src: "/images/VEL%20bricks.jpeg",
+    caption: "VEL Bricks",
+    type: "image"
+  },
+  {
+    src: "/images/VIP%20bricks.jpeg",
+    caption: "VIP Bricks",
+    type: "image"
+  },
+  {
+    src: "/images/CBF%20bricks.jpeg",
+    caption: "CBF Bricks",
+    type: "image"
+  },
+  {
+    src: "/images/VSP%20bricks.jpeg",
+    caption: "VSP Bricks",
+    type: "image"
   }
 ];

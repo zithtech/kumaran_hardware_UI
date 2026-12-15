@@ -1,5 +1,4 @@
-﻿
-import { useState, useEffect, useRef, useCallback } from "react";
+﻿import { useState, useEffect, useRef, useCallback } from "react";
 
 import {
   Menu, X, ArrowRight, ArrowDown, Phone, Mail, MapPin, Clock, Globe,
@@ -10,8 +9,15 @@ import {
 } from "lucide-react";
 
 import "./App.css";
-import { COMPANY, PRODUCTS, CLIENTS, NETWORK, GALLERY } from "./data";
-
+import {
+  COMPANY,
+  PRODUCTS,
+  CLIENTS,
+  NETWORK,
+  BRICK_VARIETIES,
+  SAND_VARIETIES,
+} from "./data";
+import Gallery from "./Gallery";
 /* =========================================================
    NAVIGATION AND HELPERS
 ========================================================= */
@@ -19,7 +25,6 @@ import { COMPANY, PRODUCTS, CLIENTS, NETWORK, GALLERY } from "./data";
 const NAV = [
   ["Home", "#home"],
   ["About", "#about"],
-  ["Owner", "#owner"],
   ["Products", "#products"],
   ["Why Choose Us", "#why-us"],
   ["Gallery", "#gallery"],
@@ -202,12 +207,19 @@ function Brand({ onClick }) {
     </a>
   );
 }
-
 function Header() {
   const [open, setOpen] = useState(false);
+  const [productsOpen, setProductsOpen] = useState(false);
   const [solid, setSolid] = useState(false);
   const [active, setActive] = useState("#home");
   const { theme, toggleTheme } = useTheme();
+
+  const isMobile = () => window.matchMedia("(max-width: 900px)").matches;
+
+  const close = useCallback(() => {
+    setOpen(false);
+    setProductsOpen(false);
+  }, []);
 
   useEffect(() => {
     const onScroll = () => setSolid(window.scrollY > 30);
@@ -218,11 +230,26 @@ function Header() {
 
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") close();
+    };
+    const onResize = () => {
+      if (window.innerWidth > 900) close();
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+    window.addEventListener("resize", onResize);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", onResize);
+    };
+  }, [close]);
+
+  // Lock page scroll while the mobile menu is open
+  useEffect(() => {
+    document.body.style.overflow = open ? "hidden" : "";
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [open]);
 
   useEffect(() => {
     const ids = HEADER_NAV.map(([, href]) => href.slice(1));
@@ -230,9 +257,7 @@ function Header() {
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            setActive(`#${entry.target.id}`);
-          }
+          if (entry.isIntersecting) setActive(`#${entry.target.id}`);
         });
       },
       { rootMargin: "-45% 0px -50% 0px" }
@@ -246,10 +271,18 @@ function Header() {
     return () => observer.disconnect();
   }, []);
 
-  const close = () => setOpen(false);
+  const handleNavClick = (event, hasMenu) => {
+    // On mobile, tapping "Products" opens/closes the dropdown
+    if (hasMenu && isMobile()) {
+      event.preventDefault();
+      setProductsOpen((v) => !v);
+      return;
+    }
+    close();
+  };
 
   return (
-    <header className={`header ${solid ? "solid" : ""}`}>
+    <header className={`header ${solid || open ? "solid" : ""}`}>
       <div className="header-inner">
         <Brand onClick={close} />
 
@@ -258,25 +291,32 @@ function Header() {
           className="burger"
           aria-label="Toggle navigation"
           aria-expanded={open}
-          onClick={() => setOpen((v) => !v)}
+          onClick={() => {
+            setOpen((v) => !v);
+            setProductsOpen(false);
+          }}
         >
-          {open ? <X /> : <Menu />}
+          {open ? <X size={24} /> : <Menu size={24} />}
         </button>
 
         <nav className={`nav kh-nav ${open ? "open" : ""}`}>
           <div className="kh-links">
             {HEADER_NAV.map(([label, href, hasMenu]) => (
               <div
-                className={`kh-item ${hasMenu ? "has-menu" : ""}`}
+                className={`kh-item ${hasMenu ? "has-menu" : ""} ${
+                  hasMenu && productsOpen ? "dropdown-open" : ""
+                }`}
                 key={href}
               >
                 <a
                   href={href}
                   className={active === href ? "is-active" : ""}
-                  onClick={close}
+                  aria-haspopup={hasMenu ? "true" : undefined}
+                  aria-expanded={hasMenu ? productsOpen : undefined}
+                  onClick={(e) => handleNavClick(e, hasMenu)}
                 >
                   {label}
-                  {hasMenu && <ChevronDown size={14} />}
+                  {hasMenu && <ChevronDown size={16} className="kh-chevron" />}
                 </a>
 
                 {hasMenu && (
@@ -299,7 +339,7 @@ function Header() {
               onClick={toggleTheme}
               aria-label={`Switch to ${theme === "light" ? "dark" : "bright"} mode`}
             >
-              {theme === "light" ? <Moon size={17} /> : <Sun size={17} />}
+              {theme === "light" ? <Moon size={18} /> : <Sun size={18} />}
             </button>
 
             <a className="kh-quote" href="#contact" onClick={close}>
@@ -311,7 +351,6 @@ function Header() {
     </header>
   );
 }
-
 
 /* =========================================================
    HERO WITH QUARRY SUNRISE VIDEO BACKGROUND
@@ -432,10 +471,10 @@ function OwnerSpotlight() {
             />
           </div>
 
-          <div className="owner-experience">
-            <strong>{COMPANY.experienceYears}+</strong>
-            <span>YEARS OF<br />EXPERIENCE</span>
-          </div>
+        <div className="owner-experience">
+  <strong>{COMPANY.experienceYears}+</strong>
+  <span>YEARS OF<br />EXPERIENCE</span>
+</div>
 
           <div className="owner-float owner-float-top">
             <HardHat size={16} /> Trusted Supplier
@@ -685,6 +724,228 @@ function ProductModal({ product, onClose, onEnquire }) {
 }
 
 /* =========================================================
+   FULL-PAGE PRODUCT DETAILS
+========================================================= */
+
+function ProductDetailPage({ product, onBack, onEnquire }) {
+  const isBricks = product.slug === "bricks";
+
+  const isSand = [
+    "river-sand",
+    "m-sand",
+    "filling-sand"
+  ].includes(product.slug);
+
+  const varieties = isBricks
+    ? BRICK_VARIETIES
+    : isSand
+      ? SAND_VARIETIES
+      : [];
+
+  const pageTitle = isBricks
+    ? "Explore Our Brick Varieties"
+    : isSand
+      ? "Explore Our Sand Varieties"
+      : product.name;
+
+  const pageDescription = isBricks
+    ? "Explore the available brick varieties and contact our team for product information and quotations."
+    : isSand
+      ? "Explore our available sand materials and discuss your construction requirements with our team."
+      : product.details;
+
+  const displayImage =
+    product.slug === "steel"
+      ? "/images/steelkh.jpeg"
+      : product.image;
+
+  const whatsapp = waLink(
+    `Hello ${COMPANY.name}, I would like to enquire about ${product.name}.`
+  );
+
+  return (
+    <section className="section product-page">
+      <div className="container">
+
+        <button
+          type="button"
+          className="btn btn-outline product-back-button"
+          onClick={onBack}
+        >
+          <ArrowRight
+            size={17}
+            style={{ transform: "rotate(180deg)" }}
+          />
+          Back to Products
+        </button>
+
+        <div className="product-page-heading">
+          <span className="tag">KUMARAN HARDWARES</span>
+          <h1>{pageTitle}</h1>
+          <p>{pageDescription}</p>
+        </div>
+
+        {varieties.length > 0 ? (
+          <div className="product-variety-grid">
+            {varieties.map((item) => (
+              <article
+                className="product-variety-card"
+                key={item.slug}
+              >
+                {item.gallery?.length > 0 ? (
+                  <div className="product-variety-gallery">
+                    {item.gallery.map((image, index) => (
+                      <div
+                        className="product-variety-image"
+                        key={`${item.slug}-${index}`}
+                      >
+                        <Img src={image} alt={`${item.name} ${index + 1}`} />
+                      </div>
+                    ))}
+                  </div>
+                ) : item.image ? (
+                  <div className="product-variety-image">
+                    <Img src={item.image} alt={item.name} />
+                  </div>
+                ) : (
+                  <div className="product-variety-placeholder">
+                    Image coming soon
+                  </div>
+                )}
+
+                <div className="product-variety-content">
+                  <span className="tag">PRODUCT VARIETY</span>
+                  <h2>{item.name}</h2>
+                  <p>{item.description}</p>
+
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => onEnquire(item.name)}
+                  >
+                    Enquire About {item.name}
+                    <ArrowRight size={16} />
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <div className="product-single-detail">
+            <div className="product-single-image">
+              <Img src={displayImage} alt={product.name} />
+            </div>
+
+            <div className="product-single-content">
+              <span className="tag">{product.tag}</span>
+              <h2>{product.name}</h2>
+              <p>{product.details}</p>
+
+              <div className="product-detail-block">
+                <h4>
+                  <ShieldCheck size={19} />
+                  Product Highlights
+                </h4>
+
+                <div className="product-highlight-grid">
+                  {(product.highlights || []).map((item) => (
+                    <div className="product-highlight" key={item}>
+                      <CheckCircle size={17} />
+                      <span>{item}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="product-detail-block">
+                <h4>
+                  <HardHat size={19} />
+                  Common Applications
+                </h4>
+
+                <ul className="checks product-application-list">
+                  {(product.uses || []).map((use) => (
+                    <li key={use}>
+                      <CheckCircle size={17} />
+                      {use}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="product-detail-block">
+                <h4>
+                  <Package size={19} />
+                  Product Information
+                </h4>
+
+                <div className="product-info-grid">
+                  <div>
+                    <span>Material Type</span>
+                    <strong>{product.productType}</strong>
+                  </div>
+                  <div>
+                    <span>Sizes / Grades</span>
+                    <strong>{product.grades}</strong>
+                  </div>
+                  <div>
+                    <span>Availability</span>
+                    <strong>{product.availability}</strong>
+                  </div>
+                  <div>
+                    <span>Pricing</span>
+                    <strong>{product.pricing}</strong>
+                  </div>
+                </div>
+              </div>
+
+              <div className="product-selection-note">
+                <h4>Need help choosing?</h4>
+                <p>{product.selectionNote}</p>
+              </div>
+
+              <div className="product-page-actions">
+                <button
+                  type="button"
+                  className="btn btn-accent"
+                  onClick={() => onEnquire(product.name)}
+                >
+                  Enquire About {product.name}
+                  <ArrowRight size={16} />
+                </button>
+
+                {whatsapp && (
+                  <a
+                    className="btn btn-whatsapp"
+                    href={whatsapp}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <MessageCircle size={16} />
+                    WhatsApp
+                  </a>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        <div className="product-page-bottom">
+          <button
+            type="button"
+            className="btn btn-outline"
+            onClick={onBack}
+          >
+            Back to All Products
+          </button>
+        </div>
+
+      </div>
+    </section>
+  );
+}
+
+/* =========================================================
    PRODUCTS
 ========================================================= */
 
@@ -754,7 +1015,7 @@ function Products({ onEnquire }) {
           tag="OUR PRODUCTS"
           title="Materials for"
           em="strong foundations."
-          text="Explore our three main construction materials. Contact us to discuss your requirements."
+          text="Explore our construction materials. Contact us to discuss your requirements."
         />
 
         <div className="product-grid">
@@ -780,7 +1041,6 @@ function Products({ onEnquire }) {
     </section>
   );
 }
-
 /* =========================================================
    WHY CHOOSE US
 ========================================================= */
@@ -841,7 +1101,7 @@ function About() {
           </div>
 
           <div className="owner-experience">
-            <strong>15+</strong>
+            <strong>{COMPANY.experienceYears}+</strong>
             <span>YEARS OF<br />EXPERIENCE</span>
           </div>
 
@@ -873,9 +1133,9 @@ function About() {
 
           <p>
             At Kumaran Hardwares, our journey is built on trust,
-            commitment and quality service. With 15 years of
-            business experience, we focus on supplying River Sand,
-            M-Sand and Blue Metal for construction requirements.
+commitment and quality service. With {COMPANY.experienceYears} years of
+business experience, we focus on supplying River Sand,
+M-Sand and Blue Metal for construction requirements.
           </p>
 
           <p>
@@ -1040,67 +1300,6 @@ function Connections() {
 }
 
 /* =========================================================
-   GALLERY
-========================================================= */
-
-function Gallery() {
-  const [selected, setSelected] = useState(null);
-  const close = useCallback(() => setSelected(null), []);
-
-  useEffect(() => {
-    if (selected === null) return;
-
-    const onKey = (event) => {
-      if (event.key === "Escape") close();
-    };
-
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [selected, close]);
-
-  return (
-    <section className="section" id="gallery">
-      <div className="container">
-        <SectionHead
-          tag="OUR GALLERY"
-          title="Materials in"
-          em="action."
-          text="Explore construction materials and business photographs."
-        />
-
-        <div className="gallery-grid">
-          {GALLERY.map((item, index) => (
-            <Reveal key={item.src || index} delay={(index % 4) * 60}>
-              <button
-                type="button"
-                className="gallery-item"
-                onClick={() => setSelected(index)}
-                aria-label={`View ${item.caption}`}
-              >
-                <Img src={item.src} alt={item.caption} />
-                <span>{item.caption}</span>
-                <i><ArrowRight size={18} /></i>
-              </button>
-            </Reveal>
-          ))}
-        </div>
-      </div>
-
-      {selected !== null && (
-        <div className="modal-overlay" onClick={close}>
-          <div className="gallery-modal" onClick={(event) => event.stopPropagation()}>
-            <button type="button" className="modal-close" onClick={close} aria-label="Close gallery">
-              <X />
-            </button>
-            <Img src={GALLERY[selected].src} alt={GALLERY[selected].caption} />
-            <p>{GALLERY[selected].caption}</p>
-          </div>
-        </div>
-      )}
-    </section>
-  );
-}
-/* =========================================================
    ENQUIRY FORM
 ========================================================= */
 
@@ -1244,8 +1443,11 @@ function Contact({ enquiryMaterial }) {
   const whatsapp = waLink(
     `Hello ${COMPANY.name}, I would like to enquire about building materials.`
   );
+const call = telLink();
 
-  const call = telLink();
+const call2 = COMPANY.phone2
+  ? `tel:${COMPANY.phone2.replace(/[^\d+]/g, "")}`
+  : null;
 
   const mapSrc = COMPANY.mapsQuery
     ? `https://www.google.com/maps?q=${encodeURIComponent(COMPANY.mapsQuery)}&output=embed`
@@ -1262,7 +1464,7 @@ function Contact({ enquiryMaterial }) {
           tag="CONTACT US"
           title="Let's discuss your"
           em="requirement."
-          text="Contact us to enquire about River Sand, M-Sand and Blue Metal."
+         text="Contact us to enquire about Bricks, Steel, Cement, River Sand, M-Sand, Blue Metal and Filling Sand."
         />
 
         <div className="contact-grid">
@@ -1286,12 +1488,19 @@ function Contact({ enquiryMaterial }) {
               href={addressLink}
             />
 
-            <ContactRow
-              icon={Phone}
-              label="Phone"
-              value={COMPANY.phone || "To be added"}
-              href={call}
-            />
+           <ContactRow
+  icon={Phone}
+  label="Phone 1"
+  value={COMPANY.phone || "To be added"}
+  href={call}
+/>
+
+<ContactRow
+  icon={Phone}
+  label="Phone 2"
+  value={COMPANY.phone2 || "To be added"}
+  href={call2}
+/>
 
             <ContactRow
               icon={MessageCircle}
@@ -1314,11 +1523,17 @@ function Contact({ enquiryMaterial }) {
 
             {(call || whatsapp) && (
               <div className="contact-actions">
-                {call && (
-                  <a className="btn btn-primary" href={call}>
-                    <Phone size={16} /> Call Now
-                  </a>
-                )}
+               {call && (
+  <a className="btn btn-primary" href={call}>
+    <Phone size={16} /> Call 1
+  </a>
+)}
+
+{call2 && (
+  <a className="btn btn-primary" href={call2}>
+    <Phone size={16} /> Call 2
+  </a>
+)}
 
                 {whatsapp && (
                   <a
@@ -1494,7 +1709,7 @@ export default function App() {
         <Connections />
 
         {/* Business photographs */}
-        <Gallery />
+        <Gallery onEnquire={handleEnquire} />
 
         {/* Contact and enquiry */}
         <Contact enquiryMaterial={enquiryMaterial} />
