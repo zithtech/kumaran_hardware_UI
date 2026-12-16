@@ -9,7 +9,6 @@ export const PHOTOS = [
   { src: "/images/VIP%20bricks.jpeg", caption: "VIP bricks", group: "Bricks", w: 1600, h: 1200 },
   { src: "/images/steelkh.jpeg", caption: "Steel in stock", group: "Steel", w: 1600, h: 1200 },
   { src: "/images/blue-metal.jpg", caption: "Blue metal aggregate", group: "Blue metal", w: 750, h: 1000 },
-  { src: "/images/officekh.png", caption: "Our office", group: "Our business", w: 1448, h: 1086 },
   { src: "/images/VSP%20bricks.jpeg", caption: "VSP bricks", group: "Bricks", w: 1200, h: 1600 },
   { src: "/images/filling%20sandkh.jpeg", caption: "Filling sand", group: "Sand", w: 1280, h: 720 },
   { src: "/images/awardkh.jpeg", caption: "Best Supplier Award from Kairo, 2023", group: "Our business", w: 1600, h: 1564 },

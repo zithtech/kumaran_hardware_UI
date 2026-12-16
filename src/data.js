@@ -8,6 +8,7 @@ export const COMPANY = {
   name: "Kumaran Hardwares",
   owner: "Thangarajan Natarajan",
   ownerRole: "Founder and business owner",
+  ownerPhoto: "/images/thangarajan-natarajan.jpg",
   experienceYears: 15,
   city: "Valasaravakkam, Chennai",
   address:
@@ -237,6 +238,17 @@ export const CATALOGUE = [
 ];
 
 // ======================================================================
+//  HOW WE WORK - drawing names are the pictures in HowWeWork.jsx
+// ======================================================================
+
+export const HOW_WE_WORK = [
+  { drawing: "quote", title: "Get our quote", text: "Call, WhatsApp or send the form with what you need." },
+  { drawing: "load", title: "We confirm and load", text: "We agree the price, then load your materials at our yard." },
+  { drawing: "drive", title: "Our own vehicle sets out", text: "We bring it to you ourselves." },
+  { drawing: "arrive", title: "Unloaded at your place", text: "Delivered to your site, ready for work." },
+];
+
+// ======================================================================
 //  CLIENTS, AWARD AND NETWORK - exactly as supplied by the business
 // ======================================================================
 
@@ -247,21 +259,18 @@ export const CLIENTS = [
     location: "Chennai",
     website: "https://kairoconstructions.com/",
     materials: ["River Sand", "M-Sand", "Blue Metal"],
-    connections: ["Home First Properties", "Nova Construction"],
   },
   {
     name: "MK Builders & Developers",
     logo: "/images/mk-builders-project.jpg",
     location: "Hyderabad",
     materials: ["M-Sand", "River Sand", "Blue Metal"],
-    connections: ["MK Construction", "Kathavarayan Civil Contractor", "Ram Kumar Builder"],
   },
   {
     name: "Shanmugam Builders",
     logo: "/images/shanmugam-project.jpg",
     location: "",
     materials: ["M-Sand", "River Sand", "Blue Metal"],
-    connections: ["Babu Civil Contractor", "Harshini Builder"],
   },
 ];
 
@@ -271,6 +280,14 @@ export const AWARD = {
   date: "25 June 2023",
   image: "/images/awardkh.jpeg",
 };
+
+// The list in the About section. Icon names are mapped to lucide icons in App.jsx
+export const PROMISES = [
+  { icon: "Layers", title: "Everything in one place", text: "Sand, blue metal, bricks, steel and cement." },
+  { icon: "BadgeCheck", title: "The right grade for the work", text: "We check what you are building before we quote." },
+  { icon: "Truck", title: "Delivered in our own vehicle", text: "From our yard to your site." },
+  { icon: "Handshake", title: "Long-term relationships", text: "Dependable materials and straight answers." },
+];
 
 // icon names are mapped to lucide icons in App.jsx
 export const NETWORK = [
