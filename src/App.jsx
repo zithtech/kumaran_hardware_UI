@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight, ArrowUpRight, Award, BadgeCheck, Boxes, Bug, Check, Clock, Droplets,
-  Hammer, Handshake, HardHat, Layers, LayoutGrid, Mail, MapPin, Menu, MessageCircle,
-  Package, Paintbrush, Phone, Ruler, Search, Truck, X, Zap,
+  Hammer, Handshake, HardHat, Layers, LayoutGrid, List, Mail, MapPin, Menu,
+  MessageCircle, Package, Paintbrush, Phone, Ruler, Search, Truck, X, Zap,
 } from "lucide-react";
 
 import "./App.css";
-import { AWARD, CATALOGUE, CATEGORIES, CLIENTS, COMPANY, NETWORK, PROMISES } from "./data";
+import { AWARD, CATALOGUE, CATEGORIES, CLIENTS, COMPANY, NETWORK, PROMISES, USES } from "./data";
 import { DELIVERY_VIDEOS } from "./GalleryData";
 import Gallery, { Dialog } from "./Gallery";
 import HowWeWork from "./HowWeWork";
@@ -16,6 +16,7 @@ import HowWeWork from "./HowWeWork";
 ========================================================= */
 
 const NAV = [
+  ["Home", "#home"],
   ["Materials", "#materials"],
   ["Estimator", "#estimator"],
   ["Clients", "#clients"],
@@ -55,34 +56,45 @@ const MAP_LINK = `https://www.google.com/maps/search/?api=1&query=${encodeURICom
 const askAbout = (what) => waLink(`Hello ${COMPANY.name}, I would like to enquire about ${what}.`);
 const HELLO = `Hello ${COMPANY.name}, I would like to enquire about building materials.`;
 
-/* Each material has its own link (#material-m-sand), so it can be shared
-   and the phone's Back button closes it. */
-const slugFromHash = () => {
-  const slug = window.location.hash.replace("#material-", "");
-  return BY_SLUG[slug] ? slug : null;
+const scrollToId = (id) => document.getElementById(id)?.scrollIntoView();
+
+/* There are two pages: the main page, and the catalogue at #materials. Each
+   material also has its own link (#material-m-sand), so it can be shared and
+   the phone's Back button closes it. It opens over whichever page is showing. */
+const readRoute = (currentPage) => {
+  const { hash } = window.location;
+  const slug = hash.replace("#material-", "");
+  if (BY_SLUG[slug]) return { page: currentPage, slug };
+  return { page: hash === "#materials" ? "materials" : "home", slug: null };
 };
 
-function useOpenMaterial() {
-  const [slug, setSlug] = useState(slugFromHash);
+function useRoute() {
+  const [{ page, slug }, setRoute] = useState(() => readRoute("materials"));
 
   useEffect(() => {
-    const sync = () => setSlug(slugFromHash());
+    const sync = () => setRoute((current) => readRoute(current.page));
     window.addEventListener("popstate", sync);
     return () => window.removeEventListener("popstate", sync);
   }, []);
 
-  const open = useCallback((next) => {
-    const method = slugFromHash() ? "replaceState" : "pushState";
+  const openItem = useCallback((next) => {
+    const method = BY_SLUG[window.location.hash.replace("#material-", "")] ? "replaceState" : "pushState";
     window.history[method](null, "", `#material-${next}`);
-    setSlug(next);
+    setRoute((current) => ({ ...current, slug: next }));
   }, []);
 
-  const close = useCallback(() => {
-    window.history.replaceState(null, "", window.location.pathname + window.location.search);
-    setSlug(null);
+  const closeItem = useCallback(() => {
+    const { pathname, search } = window.location;
+    window.history.replaceState(null, "", page === "materials" ? "#materials" : pathname + search);
+    setRoute({ page, slug: null });
+  }, [page]);
+
+  const showMaterials = useCallback(() => {
+    window.history.pushState(null, "", "#materials");
+    setRoute({ page: "materials", slug: null });
   }, []);
 
-  return { item: slug ? BY_SLUG[slug] : null, open, close };
+  return { page, item: slug ? BY_SLUG[slug] : null, openItem, closeItem, showMaterials };
 }
 
 const isOpenNow = () => {
@@ -124,9 +136,11 @@ function Picture({ item, src = item.images?.[0] ?? item.image, alt = "", eager =
 
 /* =========================================================
    SEARCH WITH SUGGESTIONS
-   Typing lists every matching material. Choosing one opens it; Enter or the
-   Search button opens the best match.
+   Typing lists matching materials. Choosing one opens it; Enter or the
+   Search button shows every match in the catalogue.
 ========================================================= */
+
+const MAX_SUGGESTIONS = 6;
 
 function suggestionsFor(text) {
   const query = text.trim();
@@ -139,19 +153,21 @@ function suggestionsFor(text) {
   const matches = findMaterials(query);
   // Materials whose own name matches come before matches on use or type.
   const named = (item) => startsWithAll(`${plain(item.name)} ${item.name.toLowerCase()}`.split(/[\s-]+/), query);
-  if (matches.length) {
-    return [...matches].sort((a, b) => named(b) - named(a)).map((item) => ({
+  return [
+    ...[...matches].sort((a, b) => named(b) - named(a)).slice(0, MAX_SUGGESTIONS).map((item) => ({
       key: item.slug, picture: item, label: item.name, note: item.bestFor, slug: item.slug,
-    }));
-  }
-  return [{
-    key: "ask",
-    label: `Nothing found for “${query}”. Ask us on WhatsApp`,
-    link: waLink(`Hello ${COMPANY.name}, do you supply ${query}?`),
-  }];
+    })),
+    {
+      key: "all",
+      label: matches.length
+        ? `See all results for “${query}” (${matches.length})`
+        : `Nothing found for “${query}”. Search anyway`,
+      search: query,
+    },
+  ];
 }
 
-function SearchBox({ id, value, onChange, onOpenItem, placeholder }) {
+function SearchBox({ id, value, onChange, onSearch, onOpenItem, placeholder, className = "" }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const inputRef = useRef(null);
@@ -162,25 +178,17 @@ function SearchBox({ id, value, onChange, onOpenItem, placeholder }) {
     setActive(-1);
   };
 
-  const choose = (option) => {
-    if (option.search) {
-      // A material type: list what we have in it.
-      onChange(option.search);
-      setActive(-1);
-      return;
-    }
+  const search = (text) => {
+    onChange(text);
     close();
-    if (option.link) window.open(option.link, "_blank", "noopener,noreferrer");
-    else onOpenItem(option.slug);
+    inputRef.current.blur(); // Puts the phone keyboard away so results show.
+    onSearch(text);
   };
 
-  const submit = () => {
-    if (options[0].slug) {
-      choose(options[0]);
-    } else {
-      inputRef.current.focus();
-      setOpen(true);
-    }
+  const choose = (option) => {
+    if (!option.slug) return search(option.search);
+    close();
+    onOpenItem(option.slug);
   };
 
   const onKeyDown = (event) => {
@@ -202,11 +210,11 @@ function SearchBox({ id, value, onChange, onOpenItem, placeholder }) {
 
   return (
     <form
-      className="search"
+      className={`search ${className}`}
       role="search"
       onSubmit={(event) => {
         event.preventDefault();
-        submit();
+        search(value.trim());
       }}
     >
       <Search size={20} />
@@ -246,11 +254,12 @@ function SearchBox({ id, value, onChange, onOpenItem, placeholder }) {
                 id={`${id}-option-${i}`}
                 role="option"
                 aria-selected={i === active}
+                className={option.picture ? "" : "is-all"}
                 ref={i === active ? (el) => el?.scrollIntoView({ block: "nearest", behavior: "instant" }) : null}
                 onMouseMove={() => i !== active && setActive(i)}
                 onClick={() => choose(option)}
               >
-                {option.picture ? <Picture item={option.picture} /> : <MessageCircle size={18} />}
+                {option.picture ? <Picture item={option.picture} /> : <Search size={18} />}
                 <span>
                   {option.label}
                   {option.note && <small>{option.note}</small>}
@@ -297,7 +306,10 @@ function Brand() {
   );
 }
 
-function Header() {
+/* Marks the page being shown in the menus. */
+const currentPage = (href, page) => (href === `#${page}` ? "page" : undefined);
+
+function Header({ page, onNavigate }) {
   const [menu, setMenu] = useState(false);
 
   return (
@@ -320,7 +332,17 @@ function Header() {
           <Brand />
           <nav id="site-nav" className={menu ? "is-open" : ""} aria-label="Main">
             {NAV.map(([label, href]) => (
-              <a key={href} href={href} onClick={() => setMenu(false)}>{label}</a>
+              <a
+                key={href}
+                href={href}
+                aria-current={currentPage(href, page)}
+                onClick={() => {
+                  setMenu(false);
+                  onNavigate(href);
+                }}
+              >
+                {label}
+              </a>
             ))}
           </nav>
           <a className="btn btn-dark quote-btn" href="#contact">Get a quote</a>
@@ -381,18 +403,17 @@ function PanelMedia({ panel, playing }) {
   );
 }
 
-/* Five material panels. Pointing at one opens it and a click shows the first
-   material in that range, with links to the rest. On a touch screen the first
-   tap opens the panel and the second shows the material. */
-function MaterialPanels({ onOpenItem }) {
+/* Five material panels. Pointing at one opens it and a click shows that range.
+   On a touch screen the first tap opens the panel and the second shows the range. */
+function MaterialPanels({ onCategory }) {
   const [active, setActive] = useState(1);
   const pressedWith = useRef("");
 
   return (
-    <ul className="panels" id="materials">
+    <ul className="panels">
       {PANELS.map((panel, i) => {
         const { name } = CATEGORIES.find((c) => c.id === panel.category);
-        const range = inCategory(panel.category);
+        const total = inCategory(panel.category).length;
         const isActive = i === active;
         return (
           <li
@@ -409,7 +430,7 @@ function MaterialPanels({ onOpenItem }) {
               }}
               onClick={() => {
                 // A mouse has already opened the panel by pointing at it.
-                if (isActive || pressedWith.current === "mouse") onOpenItem(range[0].slug);
+                if (isActive || pressedWith.current === "mouse") onCategory(panel.category);
                 else setActive(i);
                 pressedWith.current = "";
               }}
@@ -419,7 +440,7 @@ function MaterialPanels({ onOpenItem }) {
               <div>
                 <p>{panel.text}</p>
                 <span className="btn">
-                  {range.length > 1 ? `See all ${range.length}` : "See details"} <ArrowRight size={17} />
+                  {total > 1 ? `See all ${total}` : "See details"} <ArrowRight size={17} />
                 </span>
               </div>
             </div>
@@ -430,7 +451,7 @@ function MaterialPanels({ onOpenItem }) {
   );
 }
 
-function Hero({ onOpenItem }) {
+function Hero({ onSearch, onOpenItem, onCategory }) {
   const [text, setText] = useState("");
 
   return (
@@ -442,12 +463,13 @@ function Hero({ onOpenItem }) {
           id="hero-search"
           value={text}
           onChange={setText}
+          onSearch={onSearch}
           onOpenItem={onOpenItem}
           placeholder="What do you need?"
         />
       </div>
 
-      <MaterialPanels onOpenItem={onOpenItem} />
+      <MaterialPanels onCategory={onCategory} />
 
       <ul className="wrap facts">
         <li><HardHat size={24} /><span><strong>{COMPANY.experienceYears}+ years</strong>in the business</span></li>
@@ -455,6 +477,119 @@ function Hero({ onOpenItem }) {
         <li><Clock size={24} /><span><strong>Open every day</strong>8 AM to 9 PM</span></li>
         <li><Phone size={24} /><a href={telLink(COMPANY.phone)}><strong>{COMPANY.phone}</strong>Call for a quote</a></li>
       </ul>
+    </section>
+  );
+}
+
+/* =========================================================
+   CATALOGUE
+========================================================= */
+
+const NO_FILTERS = { query: "", category: "all", use: "" };
+
+function Catalogue({ filters, setFilters, onSearch, onOpenItem }) {
+  const { query, category, use } = filters;
+  const change = (part) => setFilters((current) => ({ ...current, ...part }));
+  const [sort, setSort] = useState("range");
+  const [view, setView] = useState("grid");
+
+  const results = useMemo(() => {
+    const found = findMaterials(query).filter(
+      (item) =>
+        (category === "all" || item.category === category) && (!use || item.uses.includes(use))
+    );
+    return sort === "name" ? found.sort((a, b) => a.name.localeCompare(b.name)) : found;
+  }, [query, category, use, sort]);
+
+  const filtered = query || use || category !== "all";
+  const reset = () => setFilters(NO_FILTERS);
+
+  return (
+    <section className="section" id="materials">
+      <div className="wrap">
+        <div className="head-row">
+          <h1>Materials catalogue</h1>
+          <p>Choose a material to see photographs, uses and how to enquire.</p>
+        </div>
+
+        <div className="cats" role="group" aria-label="Material category">
+          <button type="button" aria-pressed={category === "all"} onClick={() => change({ category: "all" })}>
+            <span className="pic is-all"><LayoutGrid size={26} /></span>
+            <span>All<small>{CATALOGUE.length}</small></span>
+          </button>
+          {CATEGORIES.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              aria-pressed={category === c.id}
+              onClick={() => change({ category: c.id })}
+            >
+              <Picture item={c} />
+              <span>{c.name}<small>{inCategory(c.id).length}</small></span>
+            </button>
+          ))}
+        </div>
+
+        <div className="tools" id="results">
+          <SearchBox
+            id="catalogue-search"
+            className="is-compact"
+            value={query}
+            onChange={(text) => change({ query: text })}
+            onSearch={onSearch}
+            onOpenItem={onOpenItem}
+            placeholder="Search materials and brands"
+          />
+          <select id="filter-use" value={use} onChange={(e) => change({ use: e.target.value })} aria-label="Filter by use">
+            <option value="">Any use</option>
+            {USES.map((name) => <option key={name}>{name}</option>)}
+          </select>
+          <select id="sort-by" value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort by">
+            <option value="range">Sort by type</option>
+            <option value="name">Sort A to Z</option>
+          </select>
+          <div className="views" role="group" aria-label="Layout">
+            <button type="button" aria-pressed={view === "grid"} onClick={() => setView("grid")} aria-label="Grid view">
+              <LayoutGrid size={18} />
+            </button>
+            <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")} aria-label="List view">
+              <List size={18} />
+            </button>
+          </div>
+        </div>
+
+        <p className="count" role="status">
+          {results.length} {results.length === 1 ? "material" : "materials"}
+          {filtered && <button type="button" className="link" onClick={reset}>Clear filters</button>}
+        </p>
+
+        {results.length > 0 ? (
+          <ul className={`items is-${view}`}>
+            {results.map((item) => (
+              <li key={item.slug}>
+                <button type="button" className="item-main" onClick={() => onOpenItem(item.slug)}>
+                  <Picture item={item} />
+                  <span className="item-text">
+                    <strong>{item.name}</strong>
+                    {item.type !== "Cement" && <em>{item.type}</em>}
+                    <span>{item.short}</span>
+                  </span>
+                  <span className="item-more">View details <ArrowRight size={16} /></span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="empty">
+            <h3>Nothing matches those filters</h3>
+            <p>Clear them to see everything, or ask us directly.</p>
+            <button type="button" className="btn btn-dark" onClick={reset}>Clear filters</button>
+            <a className="btn" href={waLink(`Hello ${COMPANY.name}, do you supply ${query || "this material"}?`)} target="_blank" rel="noreferrer">
+              <MessageCircle size={17} /> Ask on WhatsApp
+            </a>
+          </div>
+        )}
+      </div>
     </section>
   );
 }
@@ -936,13 +1071,15 @@ function WhatsAppButton() {
   );
 }
 
-function Footer() {
+function Footer({ page, onNavigate }) {
   return (
     <footer className="footer">
       <div className="wrap">
         <Brand />
         <nav aria-label="Footer">
-          {NAV.map(([label, href]) => <a key={href} href={href}>{label}</a>)}
+          {NAV.map(([label, href]) => (
+            <a key={href} href={href} aria-current={currentPage(href, page)} onClick={() => onNavigate(href)}>{label}</a>
+          ))}
         </nav>
         <p>© {new Date().getFullYear()} {COMPANY.name}, {COMPANY.city}</p>
       </div>
@@ -954,26 +1091,69 @@ function Footer() {
    APP
 ========================================================= */
 
+const HOME_TITLE = document.title;
+
 export default function App() {
-  const material = useOpenMaterial();
+  const { page, item, openItem, closeItem, showMaterials } = useRoute();
+  const [filters, setFilters] = useState(NO_FILTERS);
+  const shownPage = useRef(page);
+  const scrollTarget = useRef(null);
+
+  // After changing page, go to the section that was asked for, or to the top.
+  useLayoutEffect(() => {
+    const id = scrollTarget.current ?? (page === "home" ? window.location.hash.slice(1) : "");
+    const target = id && document.getElementById(id);
+    if (target) target.scrollIntoView({ behavior: "instant" });
+    else if (shownPage.current !== page) window.scrollTo({ top: 0, behavior: "instant" });
+    scrollTarget.current = null;
+    shownPage.current = page;
+    document.title = page === "materials" ? `Materials catalogue | ${COMPANY.name}` : HOME_TITLE;
+  }, [page]);
+
+  // A new search starts fresh, so an earlier category or use cannot hide matches.
+  const showFiltered = (part, sectionId) => {
+    setFilters({ ...NO_FILTERS, ...part });
+    if (page === "materials") {
+      scrollToId(sectionId);
+    } else {
+      scrollTarget.current = sectionId;
+      showMaterials();
+    }
+  };
+  const search = (query) => showFiltered({ query }, "results");
+
+  // The Materials link always shows the whole range.
+  const handleNavigate = (href) => {
+    if (href === "#materials") setFilters(NO_FILTERS);
+  };
 
   return (
     <>
       <LogoFilter />
-      <Header />
+      <Header page={page} onNavigate={handleNavigate} />
 
-      <main>
-        <Hero onOpenItem={material.open} />
-        <HowWeWork />
-        <Estimator />
-        <Delivery />
-        <Clients />
-        <Gallery />
-        <About />
-        <Contact />
-      </main>
+      {page === "materials" ? (
+        <main>
+          <Catalogue filters={filters} setFilters={setFilters} onSearch={search} onOpenItem={openItem} />
+        </main>
+      ) : (
+        <main>
+          <Hero
+            onCategory={(category) => showFiltered({ category }, "materials")}
+            onOpenItem={openItem}
+            onSearch={search}
+          />
+          <HowWeWork />
+          <Estimator />
+          <Delivery />
+          <Clients />
+          <Gallery />
+          <About />
+          <Contact />
+        </main>
+      )}
 
-      <Footer />
+      <Footer page={page} onNavigate={handleNavigate} />
 
       <WhatsAppButton />
 
@@ -983,13 +1163,8 @@ export default function App() {
         <a href="#contact"><Mail size={20} /> Enquire</a>
       </nav>
 
-      {material.item && (
-        <MaterialDialog
-          key={material.item.slug}
-          item={material.item}
-          onClose={material.close}
-          onOpenItem={material.open}
-        />
+      {item && (
+        <MaterialDialog key={item.slug} item={item} onClose={closeItem} onOpenItem={openItem} />
       )}
     </>
   );
