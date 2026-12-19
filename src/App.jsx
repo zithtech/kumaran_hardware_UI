@@ -10,6 +10,7 @@ import { AWARD, CATALOGUE, CATEGORIES, CLIENTS, COMPANY, NETWORK, PROMISES, USES
 import { DELIVERY_VIDEOS } from "./GalleryData";
 import Gallery, { Dialog } from "./Gallery";
 import HowWeWork from "./HowWeWork";
+import { MaterialsArt, TrowelProp } from "./HeroArt";
 
 /* =========================================================
    HELPERS
@@ -309,8 +310,49 @@ function Brand() {
 /* Marks the page being shown in the menus. */
 const currentPage = (href, page) => (href === `#${page}` ? "page" : undefined);
 
+/* Sections that are not in the menu but belong to one that is. */
+const PART_OF = { range: "home" };
+
+/* On the main page, the id of the menu section being read: the last section
+   whose top has passed a line a third of the way down the screen. At the very
+   bottom of the page it is the last section, which may be too short to reach
+   the line. Sections not in the menu, such as the delivery steps, mark nothing. */
+function useSectionInView(enabled) {
+  const [current, setCurrent] = useState("home");
+
+  useEffect(() => {
+    if (!enabled) return undefined;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const sections = [...document.querySelectorAll("main > section[id]")];
+      const line = window.innerHeight / 3;
+      const atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+      const section = atEnd ? sections.at(-1) : sections.findLast((el) => el.getBoundingClientRect().top <= line);
+      const id = section?.id ?? "home";
+      setCurrent(PART_OF[id] ?? id);
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    schedule();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+    };
+  }, [enabled]);
+
+  return current;
+}
+
 function Header({ page, onNavigate }) {
   const [menu, setMenu] = useState(false);
+  const section = useSectionInView(page === "home");
+  const marked = (href) =>
+    page === "home" ? (href === `#${section}` ? "location" : undefined) : currentPage(href, page);
 
   return (
     <>
@@ -335,7 +377,7 @@ function Header({ page, onNavigate }) {
               <a
                 key={href}
                 href={href}
-                aria-current={currentPage(href, page)}
+                aria-current={marked(href)}
                 onClick={() => {
                   setMenu(false);
                   onNavigate(href);
@@ -451,16 +493,41 @@ function MaterialPanels({ onCategory }) {
   );
 }
 
-function Hero({ onSearch, onOpenItem, onCategory }) {
+/* The first screen: headline, a drawing of the materials, and small labels
+   in the bottom corners. */
+function Hero({ onExplore }) {
+  return (
+    <section className="hero" id="home">
+      <div className="hero-copy">
+        <p className="eyebrow">Building materials <i>/</i> Chennai</p>
+        <h1>small<br />grains,<br />strong homes<b>.</b></h1>
+        <p className="lede">We supply the sand, bricks and cement your home is built on.</p>
+        <a className="explore" href="#materials" onClick={onExplore}>
+          Explore materials <span><ArrowRight size={16} /></span>
+        </a>
+      </div>
+
+      <div className="hero-art">
+        <MaterialsArt />
+      </div>
+      <TrowelProp className="hero-prop" />
+
+      <p className="hero-corner is-bl">Sand &amp; bricks<br />Cement &amp; steel<br />Delivered to site</p>
+      <a className="hero-corner is-br" href="#range">Scroll</a>
+    </section>
+  );
+}
+
+/* Search and the five material panels, just below the hero. */
+function MaterialRange({ onSearch, onOpenItem, onCategory }) {
   const [text, setText] = useState("");
 
   return (
-    <section className="hero" id="home">
-      <div className="wrap hero-head">
-        <h1>Materials for every stage of your build</h1>
-        <p>Sand, blue metal, bricks, steel and cement, supplied from Valasaravakkam, Chennai.</p>
+    <section className="range" id="range">
+      <div className="wrap head-row">
+        <h2>Materials for every stage of your build</h2>
         <SearchBox
-          id="hero-search"
+          id="home-search"
           value={text}
           onChange={setText}
           onSearch={onSearch}
@@ -862,35 +929,52 @@ function Clients() {
   return (
     <section className="section" id="clients">
       <div className="wrap">
-        <div className="head-row">
-          <h2>Builders we supply</h2>
-          <p>Client details are shared by {COMPANY.name}.</p>
+        <div className="head-row clients-head">
+          <div>
+            <p className="eyebrow">Our clients <i>/</i> Trusted on site</p>
+            <h2>Builders we supply</h2>
+          </div>
+          <p className="lede">Construction firms that build with our sand and blue metal.</p>
         </div>
 
         <div className="clients">
-          {CLIENTS.map((client) => (
+          {CLIENTS.map((client, i) => (
             <article key={client.name}>
-              <img src={client.logo} alt="" loading="lazy" />
-              <h3>{client.name}</h3>
-              <dl>
-                {client.location && <div><dt>Based in</dt><dd>{client.location}</dd></div>}
-                <div><dt>Supplied</dt><dd>{client.materials.join(", ")}</dd></div>
-              </dl>
-              {client.website && (
-                <a className="link" href={client.website} target="_blank" rel="noreferrer">
-                  Visit website <ArrowUpRight size={16} />
-                </a>
-              )}
+              <span className="client-no">{String(i + 1).padStart(2, "0")}</span>
+              <div className="client-logo">
+                <img src={client.logo} alt="" loading="lazy" />
+              </div>
+              <div className="client-body">
+                <h3>{client.name}</h3>
+                {client.location && (
+                  <p className="client-place"><MapPin size={15} /> {client.location}</p>
+                )}
+                <p className="client-label">Supplied</p>
+                <ul className="client-tags">
+                  {client.materials.map((material) => <li key={material}>{material}</li>)}
+                </ul>
+                {client.website && (
+                  <a className="link" href={client.website} target="_blank" rel="noreferrer">
+                    Visit website <ArrowUpRight size={16} />
+                  </a>
+                )}
+              </div>
             </article>
           ))}
         </div>
+        <p className="clients-note">Client details are shared by {COMPANY.name}.</p>
 
         <div className="award">
           <img src={AWARD.image} alt={`${AWARD.title} plaque presented to ${COMPANY.name} by ${AWARD.from}`} loading="lazy" />
           <div>
+            <p className="eyebrow">Recognition <i>/</i> {AWARD.date.slice(-4)}</p>
             <h3>{AWARD.title}</h3>
-            <p>Presented to {COMPANY.name} by {AWARD.from}, one of our construction clients, on {AWARD.date}.</p>
+            <p className="award-text">
+              Presented to {COMPANY.name} by {AWARD.from}, one of our construction clients, on {AWARD.date}.
+            </p>
           </div>
+          <span className="award-mark" aria-hidden="true"><Award size={28} /></span>
+          <span className="award-year" aria-hidden="true">{AWARD.date.slice(-4)}</span>
         </div>
       </div>
     </section>
@@ -1138,7 +1222,8 @@ export default function App() {
         </main>
       ) : (
         <main>
-          <Hero
+          <Hero onExplore={() => handleNavigate("#materials")} />
+          <MaterialRange
             onCategory={(category) => showFiltered({ category }, "materials")}
             onOpenItem={openItem}
             onSearch={search}

@@ -1,9 +1,12 @@
 :root {
   color-scheme: light;
+  --bg: #f4dab9;
+  --navy: #0b1b3a;
   --ink: #17191c;
   --mute: #5b6066;
-  --line: #e4e2de;
-  --tile: #f5f4f2;
+  --line: #e3c19a;
+  --edge: #d4b186;
+  --tile: #f8e6cf;
   --orange: #f07f22;
   --orange-ink: #b04e08;
   --radius: 14px;
@@ -29,7 +32,7 @@ html:has(dialog[open]) {
 }
 
 body {
-  background: #fff;
+  background: var(--bg);
   color: var(--ink);
   font: 400 16px/1.55 Archivo, "Helvetica Neue", Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
