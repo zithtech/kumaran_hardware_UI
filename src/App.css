@@ -50,6 +50,7 @@ label > input, label > select, label > textarea, label > .num { margin-top: 6px;
 .topbar { border-bottom: 1px solid var(--line); color: var(--mute); font-size: 14px; }
 .topbar .wrap { display: flex; align-items: center; gap: 28px; min-height: 42px; }
 .topbar a { display: inline-flex; align-items: center; gap: 6px; }
+.topbar a, .topbar .status { white-space: nowrap; }
 .topbar a:hover { color: var(--ink); }
 .topbar .push { margin-left: auto; }
 .status::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: #a5a9ae; }
@@ -271,8 +272,18 @@ label > input, label > select, label > textarea, label > .num { margin-top: 6px;
 .clients-head h2 { margin-top: 14px; }
 .clients-head .lede { max-width: 18em; color: var(--navy); font-size: clamp(20px, 1.7vw, 25px); }
 
-.clients { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
-.clients article { position: relative; display: flex; flex-direction: column; overflow: hidden; border-radius: 24px; background: #fff; transition: translate .35s cubic-bezier(.2, .7, .2, 1), box-shadow .35s; }
+/* Carousel: the track holds the cards twice and slides left by one copy.
+   About 35px a second whatever the number of clients. */
+.clients { --card: clamp(270px, 24vw, 340px); --gap: 20px; overflow: hidden; padding-block: 8px 36px; margin-bottom: -28px; mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent); }
+.clients-track { display: flex; width: max-content; animation: clients-drift calc(var(--count) * 10s) linear infinite; }
+.clients:hover .clients-track, .clients:focus-within .clients-track { animation-play-state: paused; }
+.clients-set { display: flex; gap: var(--gap); padding-right: var(--gap); }
+@keyframes clients-drift { to { translate: -50% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .clients { overflow-x: auto; mask-image: none; padding-inline: var(--gutter); }
+  .clients-set[aria-hidden] { display: none; }
+}
+.clients article { position: relative; display: flex; flex-direction: column; flex: none; width: var(--card); overflow: hidden; border-radius: 24px; background: #fff; transition: translate .35s cubic-bezier(.2, .7, .2, 1), box-shadow .35s; }
 .clients article:hover { translate: 0 -6px; box-shadow: 0 26px 50px -24px rgb(120 66 16 / .45); }
 .client-no { position: absolute; top: 18px; left: 22px; color: var(--mute); font-size: 11px; font-weight: 700; letter-spacing: .14em; }
 /* The logo files are white squares with the mark in the middle. */
@@ -287,6 +298,25 @@ label > input, label > select, label > textarea, label > .num { margin-top: 6px;
 .client-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 18px; }
 .client-tags li { padding: 5px 12px; border-radius: 99px; background: var(--tile); font-size: 14px; font-weight: 550; }
 .client-body .link { margin-top: auto; }
+.client-badge { display: grid; place-items: center; width: clamp(96px, 8vw, 116px); aspect-ratio: 1; border-radius: 28px; font-family: Poppins, Archivo, sans-serif; font-size: clamp(40px, 3.4vw, 50px); font-weight: 700; letter-spacing: -0.04em; line-height: 1; transition: scale .5s cubic-bezier(.2, .7, .2, 1); }
+.client-badge.is-long { font-size: clamp(30px, 2.5vw, 36px); }
+.client-logo:has(.client-badge) { display: grid; place-items: center; }
+.clients article:hover .client-badge { scale: 1.05; }
+.tone-0 { background: var(--navy); color: var(--orange); }
+.tone-1 { background: var(--orange); color: var(--navy); }
+.tone-2 { background: #b94c29; color: #fbe7cc; border-radius: 50%; }
+.tone-3 { background: #1d5c4f; color: #f4dab9; }
+.tone-4 { background: #f4dab9; color: var(--navy); }
+.tone-5 { background: #3b2f63; color: #f9a55a; border-radius: 50%; }
+.tone-6 { background: #d9a73f; color: var(--navy); }
+.tone-7 { background: #4a5560; color: #fff; border-radius: 50%; }
+.client-join { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px 40px; margin-top: clamp(28px, 3vw, 40px); padding: clamp(22px, 2.6vw, 32px) clamp(22px, 3vw, 40px); border-radius: 24px; background: var(--orange); color: var(--navy); }
+.client-join h3 { font-family: Poppins, Archivo, sans-serif; font-size: clamp(28px, 2.6vw, 40px); font-weight: 700; letter-spacing: -0.04em; line-height: 1; }
+.client-join p { max-width: 30em; margin-top: 8px; font-family: "DM Serif Text", Georgia, serif; font-size: 19px; font-style: italic; line-height: 1.3; }
+.client-join-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.client-join .btn:not(.btn-dark) { border-color: var(--navy); background: transparent; }
+.client-join .btn:not(.btn-dark):hover { background: #fff; }
+.client-join :focus-visible { outline-color: var(--navy); }
 .clients-note { margin-top: 14px; color: var(--mute); font-size: 14px; }
 .specs dt { color: var(--mute); font-size: 14px; }
 
@@ -448,14 +478,13 @@ dialog[open] { animation: rise .28s cubic-bezier(.2, .7, .2, 1); }
   .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-top: 26px; }
   .delivery { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
   .delivery > div { grid-column: 1 / -1; padding: 0 0 18px; }
-  .clients { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-  .clients article { display: grid; grid-template-columns: 132px minmax(0, 1fr); }
-  .client-logo { height: auto; border-bottom: 0; border-right: 1px dashed var(--line); }
-  .client-no { top: 12px; left: 14px; }
-  .client-body { padding: 18px 18px 18px 20px; }
+  .clients { --card: 260px; --gap: 12px; }
+  .client-logo { height: 150px; }
+  .client-badge { width: 84px; border-radius: 22px; font-size: 36px; }
+  .client-badge.is-long { font-size: 26px; }
+  .client-body { padding: 18px 20px 20px; }
   .client-body h3 { font-size: 18px; }
   .client-label { margin-top: 12px; }
-  .client-tags { margin-bottom: 10px; }
   .client-tags li { padding: 4px 10px; font-size: 13px; }
   .photos { columns: 2; column-gap: 10px; }
   .photo { margin-bottom: 10px; }
@@ -474,6 +503,8 @@ dialog[open] { animation: rise .28s cubic-bezier(.2, .7, .2, 1); }
 }
 
 @media (max-width: 560px) {
+  .topbar { font-size: 13px; }
+  .topbar .wrap { gap: 12px; }
   .facts { gap: 18px 14px; }
   .facts li { align-items: flex-start; gap: 10px; font-size: 14px; }
   .facts strong { font-size: 15px; }

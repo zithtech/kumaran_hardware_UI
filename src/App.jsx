@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowRight, ArrowUpRight, Award, BadgeCheck, Boxes, Bug, Check, Clock, Droplets,
-  Hammer, Handshake, HardHat, Layers, LayoutGrid, List, Mail, MapPin, Menu,
-  MessageCircle, Package, Paintbrush, Phone, Ruler, Search, Truck, X, Zap,
+  AppWindow, ArrowRight, ArrowUpRight, Award, BadgeCheck, Bug, Check, Clock, Construction, Droplets,
+  Handshake, HardHat, Layers, LayoutGrid, List, Mail, MapPin, Menu,
+  MessageCircle, Paintbrush, Phone, Ruler, Search, Truck, Warehouse, X, Zap,
 } from "lucide-react";
 
 import "./App.css";
@@ -27,7 +27,7 @@ const NAV = [
 ];
 
 const NETWORK_ICONS = {
-  Ruler, HardHat, Hammer, Package, Boxes, Droplets, Zap, Bug, Paintbrush, LayoutGrid,
+  Ruler, HardHat, AppWindow, Warehouse, Construction, Droplets, Zap, Bug, Paintbrush, LayoutGrid,
 };
 const PROMISE_ICONS = { Layers, BadgeCheck, Truck, Handshake };
 
@@ -925,6 +925,73 @@ function Delivery() {
    CLIENTS, ABOUT
 ========================================================= */
 
+/* Words left out of a builder's initials, so "Noah Construction" is "N". */
+const COMMON_WORDS = /^(constructions?|builders?|developers?|propert(y|ies))$/i;
+
+function initialsOf(name) {
+  const words = name.split(/\s+/);
+  const own = words.filter((word) => !COMMON_WORDS.test(word));
+  const picked = own.length ? own : words;
+  if (picked.length === 1) return picked[0].includes("&") ? picked[0] : picked[0][0];
+  return picked.slice(0, 2).map((word) => word[0]).join("");
+}
+
+/* Stands in for a logo: the initials on one of eight colour and shape styles. */
+function ClientBadge({ name, tone }) {
+  const initials = initialsOf(name).toUpperCase();
+  return (
+    <span className={`client-badge tone-${tone % 8} ${initials.length > 2 ? "is-long" : ""}`} aria-hidden="true">
+      {initials}
+    </span>
+  );
+}
+
+function ClientCard({ client, number }) {
+  return (
+    <article>
+      <span className="client-no">{String(number).padStart(2, "0")}</span>
+      <div className="client-logo">
+        {client.logo ? <img src={client.logo} alt="" loading="lazy" /> : <ClientBadge name={client.name} tone={number - 1} />}
+      </div>
+      <div className="client-body">
+        <h3>{client.name}</h3>
+        {client.location && (
+          <p className="client-place"><MapPin size={15} /> {client.location}</p>
+        )}
+        <p className="client-label">Supplied</p>
+        <ul className="client-tags">
+          {client.materials.map((material) => <li key={material}>{material}</li>)}
+        </ul>
+        {client.website && (
+          <a className="link" href={client.website} target="_blank" rel="noreferrer">
+            Visit website <ArrowUpRight size={16} />
+          </a>
+        )}
+      </div>
+    </article>
+  );
+}
+
+/* The client cards drift slowly sideways in a loop. The row is drawn twice
+   and slides by exactly one row, so the loop has no jump; the second copy is
+   hidden from screen readers and the keyboard. Pointing at the row or
+   tabbing into it pauses it. With reduced motion it is a still row that
+   scrolls by hand. */
+function ClientCarousel() {
+  return (
+    <div className="clients" style={{ "--count": CLIENTS.length }}>
+      <div className="clients-track">
+        <div className="clients-set">
+          {CLIENTS.map((client, i) => <ClientCard key={client.name} client={client} number={i + 1} />)}
+        </div>
+        <div className="clients-set" aria-hidden="true" inert>
+          {CLIENTS.map((client, i) => <ClientCard key={client.name} client={client} number={i + 1} />)}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function Clients() {
   return (
     <section className="section" id="clients">
@@ -934,35 +1001,27 @@ function Clients() {
             <p className="eyebrow">Our clients <i>/</i> Trusted on site</p>
             <h2>Builders we supply</h2>
           </div>
-          <p className="lede">Construction firms that build with our sand and blue metal.</p>
+          <p className="lede">Construction firms across Chennai that build with our materials.</p>
         </div>
+      </div>
 
-        <div className="clients">
-          {CLIENTS.map((client, i) => (
-            <article key={client.name}>
-              <span className="client-no">{String(i + 1).padStart(2, "0")}</span>
-              <div className="client-logo">
-                <img src={client.logo} alt="" loading="lazy" />
-              </div>
-              <div className="client-body">
-                <h3>{client.name}</h3>
-                {client.location && (
-                  <p className="client-place"><MapPin size={15} /> {client.location}</p>
-                )}
-                <p className="client-label">Supplied</p>
-                <ul className="client-tags">
-                  {client.materials.map((material) => <li key={material}>{material}</li>)}
-                </ul>
-                {client.website && (
-                  <a className="link" href={client.website} target="_blank" rel="noreferrer">
-                    Visit website <ArrowUpRight size={16} />
-                  </a>
-                )}
-              </div>
-            </article>
-          ))}
-        </div>
+      <ClientCarousel />
+
+      <div className="wrap">
         <p className="clients-note">Client details are shared by {COMPANY.name}.</p>
+
+        <div className="client-join">
+          <div>
+            <h3>Building in Chennai?</h3>
+            <p>Join the builders who get their sand, blue metal, steel, bricks and cement from us.</p>
+          </div>
+          <div className="client-join-actions">
+            <a className="btn btn-dark" href="#contact">Get a quote <ArrowRight size={17} /></a>
+            <a className="btn" href={waLink(HELLO)} target="_blank" rel="noreferrer">
+              <MessageCircle size={17} /> WhatsApp
+            </a>
+          </div>
+        </div>
 
         <div className="award">
           <img src={AWARD.image} alt={`${AWARD.title} plaque presented to ${COMPANY.name} by ${AWARD.from}`} loading="lazy" />

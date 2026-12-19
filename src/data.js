@@ -252,26 +252,40 @@ export const HOW_WE_WORK = [
 //  CLIENTS, AWARD AND NETWORK - exactly as supplied by the business
 // ======================================================================
 
+// The six materials most builders take from us.
+const ALL_MATERIALS = ["M-Sand", "River Sand", "Blue Metal", "Steel", "Bricks", "Cement"];
+
+// Each client gets a card. Without a logo file the card shows a coloured
+// badge with the builder's initials; add logo: "/images/your-file.jpg"
+// to use a real logo instead.
 export const CLIENTS = [
   {
     name: "Kairo Constructions",
     logo: "/images/kairo-project.jpg",
     location: "Chennai",
     website: "https://kairoconstructions.com/",
-    materials: ["River Sand", "M-Sand", "Blue Metal"],
+    materials: ["River Sand", "M-Sand", "Blue Metal", "Steel", "Bricks", "Cement"],
   },
   {
     name: "MK Builders & Developers",
     logo: "/images/mk-builders-project.jpg",
-    location: "Hyderabad",
-    materials: ["M-Sand", "River Sand", "Blue Metal"],
+    location: "Chennai",
+    materials: ALL_MATERIALS,
   },
   {
     name: "Shanmugam Builders",
     logo: "/images/shanmugam-project.jpg",
-    location: "",
-    materials: ["M-Sand", "River Sand", "Blue Metal"],
+    location: "Chennai",
+    materials: ALL_MATERIALS,
   },
+  { name: "Home First Properties", location: "Chennai", materials: ALL_MATERIALS },
+  { name: "Noah Construction", location: "Chennai", materials: ALL_MATERIALS },
+  { name: "Ramkumar Builder", location: "Chennai", materials: ALL_MATERIALS },
+  { name: "Harshini Builder", location: "Chennai", materials: ALL_MATERIALS },
+  { name: "B&B Construction", location: "Chennai", materials: ALL_MATERIALS },
+  { name: "Intend Construction", location: "Chennai", materials: ALL_MATERIALS },
+  { name: "Room Scapes Property", location: "Chennai", materials: ALL_MATERIALS },
+  { name: "Subha Developer", location: "Chennai", materials: ALL_MATERIALS },
 ];
 
 export const AWARD = {
@@ -293,9 +307,9 @@ export const PROMISES = [
 export const NETWORK = [
   { name: "Architects", icon: "Ruler" },
   { name: "Civil contractors", icon: "HardHat" },
-  { name: "TMT steel suppliers", icon: "Hammer" },
-  { name: "Cement suppliers", icon: "Package" },
-  { name: "Brick suppliers", icon: "Boxes" },
+  { name: "uPVC windows and doors", icon: "AppWindow" },
+  { name: "Roofing", icon: "Warehouse" },
+  { name: "Scaffolding", icon: "Construction" },
   { name: "Plumbers", icon: "Droplets" },
   { name: "Electricians", icon: "Zap" },
   { name: "Pest control", icon: "Bug" },
